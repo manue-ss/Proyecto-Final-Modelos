@@ -29,6 +29,7 @@
         <module>TemplateMethod</module>
         <module>Visitor</module>
         <module>Interpreter</module>
+        <module>CommonIO</module>
     </modules>
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

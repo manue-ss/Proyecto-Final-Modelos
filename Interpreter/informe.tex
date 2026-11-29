@@ -1,0 +1,341 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\graphicspath{{img/}}
+
+\newcommand{\imagenSegura}[2][0.8\linewidth]{%
+\IfFileExists{img/#2}{\includegraphics[width=#1]{#2}}{%
+\fbox{\parbox{#1}{\centering\vspace{2cm}\texttt{[Falta imagen: \detokenize{#2}]}\vspace{2cm}}}}}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[htt]{hyphenat}
+\usepackage[expansion=false]{microtype}
+\setlength{\emergencystretch}{3em}
+\DeclareUnicodeCharacter{00A0}{ }
+
+\usepackage{listings}
+\usepackage{xcolor}
+
+\definecolor{colorFondo}{rgb}{0.98,0.98,0.98}
+\definecolor{colorComentario}{rgb}{0.55,0.55,0.55}
+\definecolor{colorPalabraClave}{rgb}{0.00,0.20,0.60}
+\definecolor{colorClases}{rgb}{0.16,0.50,0.50}
+\definecolor{colorAnotacion}{rgb}{0.60,0.50,0.00}
+\definecolor{colorString}{rgb}{0.03,0.45,0.27}
+\definecolor{colorTexto}{rgb}{0.15,0.15,0.15}
+\definecolor{colorNumeroLinea}{rgb}{0.70,0.70,0.70}
+
+\lstdefinestyle{estiloJava}{
+language=Java,
+backgroundcolor=\color{colorFondo},
+commentstyle=\color{colorComentario}\itshape,
+keywordstyle=\color{colorPalabraClave}\bfseries,
+ndkeywords={String, Double, Integer, System, List, ArrayList, Map, HashMap, Set, LinkedHashSet, Pattern, IIn, IOut, ConsoleIn, ConsoleOut, LineBreakFormatter, TravelContext, IAccessExpression, TerminalTokenExpression, AndExpression, OrExpression, NotExpression, IRuleParser, BooleanRuleParser, IStationValidator, StationValidator, Client, Main, ExpressionTreeTest, BooleanRuleParserTest, StationValidatorTest, ClientControllerTest},
+ndkeywordstyle=\color{colorClases}\bfseries,
+alsoletter={@},
+morekeywords={[2]@Override, @Test, @BeforeEach, @author, @version},
+keywordstyle={[2]\color{colorAnotacion}\bfseries},
+stringstyle=\color{colorString},
+basicstyle=\ttfamily\footnotesize\color{colorTexto},
+breaklines=true,
+captionpos=b,
+keepspaces=true,
+numbers=left,
+numbersep=10pt,
+showstringspaces=false,
+tabsize=4,
+frame=single,
+rulecolor=\color{colorNumeroLinea},
+literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+         {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+         {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {¿}{{?`}}1 {¡}{{!`}}1
+}
+
+\lstset{style=estiloJava}
+
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{4cm}
+{\Huge \bfseries Patrón de Comportamiento: Interpreter \par}
+\vspace{1.5cm}
+{\Large Modelos de Programación \\ Grupo 84 \par}
+\vspace{4cm}
+{\Large Juan Manuel Salazar Salazar \\ \texttt{20251020026} \par}
+\vfill
+{\large Universidad Distrital Francisco José de Caldas \\ Noviembre 2026 \par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Desacoplamiento de Formato y Responsabilidad Única}
+
+En la versión base respaldada, \texttt{TravelContext} y \texttt{StationValidator} construían cadenas multilínea con sangría fija y saltos \texttt{\%n} mediante \texttt{String.format}. Esa decisión mezclaba datos de negocio con reglas visuales de consola dentro del paquete \texttt{model}.
+
+La versión actual traslada el formateo de presentación a la utilidad externa \texttt{LineBreakFormatter} en el paquete \texttt{view}. \texttt{TravelContext} define la constante \texttt{LINE\_DELIMITER} con el carácter \texttt{"|"} y reemplaza \texttt{formatContext()} por \texttt{toString()}, devolviendo una cadena plana delimitada.
+
+\begin{lstlisting}[caption={Cambio en \texttt{TravelContext}: constante \texttt{LINE\_DELIMITER} y método \texttt{toString()} crudo}]
+public class TravelContext {
+
+    public static final String LINE_DELIMITER = "|";
+    // ...
+
+    @Override
+    public String toString() {
+        return "Tarjeta: " + cardCode
+                + LINE_DELIMITER + "Estación: " + stationName
+                + LINE_DELIMITER + "Zona Tarifaria: " + fareZone
+                + LINE_DELIMITER + "Franja Horaria: " + timeSlot
+                + LINE_DELIMITER + "Tipo de Día: " + dayType
+                + LINE_DELIMITER + "Tokens Activos: " + activeTokens;
+    }
+}
+\end{lstlisting}
+
+\texttt{StationValidator} aplica el mismo criterio en \texttt{evaluateWithReport(TravelContext)} y añade \texttt{toString()} para exponer la política activa sin saltos de línea incrustados. Además, extrae los textos de dictamen a las constantes \texttt{DECISION\_AUTHORIZED} y \texttt{DECISION\_DENIED}.
+
+\begin{lstlisting}[caption={Cambio en \texttt{StationValidator}: constantes de dictamen y salida delimitada}]
+public class StationValidator implements IStationValidator {
+
+    public static final String DECISION_AUTHORIZED = "ACCESO AUTORIZADO (Torniquete Liberado)";
+    public static final String DECISION_DENIED = "ACCESO DENEGADO (Torniquete Bloqueado)";
+    // ...
+
+    @Override
+    public String evaluateWithReport(TravelContext context) {
+        boolean authorized = validateAccess(context);
+        String decision = authorized ? DECISION_AUTHORIZED : DECISION_DENIED;
+        String delimiter = TravelContext.LINE_DELIMITER;
+
+        return "Validador: " + validatorId
+                + delimiter + "Política Activa: " + activePolicyName
+                + delimiter + "Árbol AST Evaluado: " + activeExpression.toGrammarString()
+                + delimiter + "Dictamen Final: " + decision;
+    }
+
+    @Override
+    public String toString() {
+        String delimiter = TravelContext.LINE_DELIMITER;
+        return "Validador: " + validatorId
+                + delimiter + "Nombre de Política: " + activePolicyName
+                + delimiter + "Gramática Canónica: " + activeExpression.toGrammarString();
+    }
+}
+\end{lstlisting}
+
+\texttt{LineBreakFormatter} recibe cualquier cadena cruda y el delimitador, divide los segmentos con \texttt{Pattern.quote(lineDelimiter)} e inserta el salto de línea del sistema junto con dos espacios de sangría. \texttt{Client} consume esta utilidad desde su método privado \texttt{formatRaw(String)} antes de invocar a \texttt{IOut}.
+
+\begin{lstlisting}[caption={Nueva utilidad \texttt{LineBreakFormatter} y su integración en \texttt{Client}}]
+// En LineBreakFormatter.java (paquete view):
+public final class LineBreakFormatter {
+
+    private LineBreakFormatter() {
+    }
+
+    public static String format(String rawText, String lineDelimiter) {
+        if (rawText == null || rawText.isEmpty()) {
+            return "";
+        }
+        if (lineDelimiter == null || lineDelimiter.isEmpty()) {
+            return rawText;
+        }
+        String[] segments = rawText.split(Pattern.quote(lineDelimiter));
+        StringBuilder formatted = new StringBuilder();
+        for (int i = 0; i < segments.length; i++) {
+            if (i > 0) {
+                formatted.append(System.lineSeparator());
+            }
+            formatted.append("  ").append(segments[i].trim());
+        }
+        return formatted.toString();
+    }
+}
+
+// En Client.java (paquete controller):
+public void updatePolicy(String policyName, IAccessExpression expressionTree) {
+    validator.updatePolicy(policyName, expressionTree);
+    out.showLine(SEPARATOR);
+    out.showLine("Política actualizada exitosamente:");
+    out.showLine(formatRaw(validator.toString()));
+    out.showLine(SEPARATOR);
+}
+
+public String showActivePolicy() {
+    String rawPolicy = validator.toString();
+    out.showLine(SEPARATOR);
+    out.showLine("[POLÍTICA TARIFARIA ACTIVA]");
+    out.showLine(formatRaw(rawPolicy));
+    out.showLine(SEPARATOR);
+    return rawPolicy;
+}
+
+private String formatRaw(String rawText) {
+    return LineBreakFormatter.format(rawText, TravelContext.LINE_DELIMITER);
+}
+\end{lstlisting}
+
+\section{Constantes de Gramática y Optimización del Modelo}
+
+En el estado inicial, las clases de expresión contenían literales repetidos (\texttt{"AND"}, \texttt{"OR"}, \texttt{"NOT"}, \texttt{"("}, \texttt{")"}) dentro de sus métodos. Asimismo, el constructor de \texttt{TerminalTokenExpression} ejecutaba \texttt{normalized.matches("[A-Z0-9\_]+")}, lo que compilaba la expresión regular en cada instancia creada.
+
+La nueva versión declara constantes fijas de dominio en cada nodo de la gramática. \texttt{TerminalTokenExpression} precompila una sola vez \texttt{TOKEN\_PATTERN} y agrupa los símbolos prohibidos en el conjunto inmutable \texttt{RESERVED\_SYMBOLS} para consultarlos en tiempo constante.
+
+\begin{lstlisting}[caption={Cambio en \texttt{TerminalTokenExpression}, \texttt{AndExpression}, \texttt{OrExpression} y \texttt{NotExpression}}]
+// En TerminalTokenExpression.java:
+public static final String OPEN_PAREN = "(";
+public static final String CLOSE_PAREN = ")";
+
+private static final Pattern TOKEN_PATTERN = Pattern.compile("[A-Z0-9_]+");
+private static final Set<String> RESERVED_SYMBOLS = Set.of(
+        AndExpression.OPERATOR_AND,
+        OrExpression.OPERATOR_OR,
+        NotExpression.OPERATOR_NOT,
+        OPEN_PAREN,
+        CLOSE_PAREN
+);
+
+public TerminalTokenExpression(String token) {
+    if (token == null || token.trim().isEmpty()) {
+        throw new IllegalArgumentException("El token de una expresión terminal no puede ser nulo ni vacío.");
+    }
+    String normalized = token.trim().toUpperCase(Locale.ROOT);
+    if (RESERVED_SYMBOLS.contains(normalized)) {
+        throw new IllegalArgumentException(
+                "El operador o símbolo reservado '" + normalized + "' no puede usarse como token terminal."
+        );
+    }
+    if (!TOKEN_PATTERN.matcher(normalized).matches()) {
+        throw new IllegalArgumentException(
+                "El token terminal '" + normalized + "' contiene caracteres inválidos. Use letras, números y '_'."
+        );
+    }
+    this.token = normalized;
+}
+
+// En AndExpression.java (análogo en OrExpression con OPERATOR_OR y NotExpression con OPERATOR_NOT):
+public static final String OPERATOR_AND = "AND";
+
+@Override
+public String toGrammarString() {
+    return TerminalTokenExpression.OPEN_PAREN
+            + leftExpression.toGrammarString()
+            + " " + OPERATOR_AND + " "
+            + rightExpression.toGrammarString()
+            + TerminalTokenExpression.CLOSE_PAREN;
+}
+\end{lstlisting}
+
+En \texttt{BooleanRuleParser}, el método \texttt{tokenize(String)} anterior ejecutaba dos reemplazos de cadenas y un \texttt{split("\textbackslash\textbackslash s+")} basado en expresiones regulares. La versión actual recorre los caracteres de la regla en una sola pasada lineal con un \texttt{StringBuilder} y referencia las constantes de los nodos.
+
+\begin{lstlisting}[caption={Cambio en \texttt{BooleanRuleParser}: tokenización en una pasada y uso de constantes gramaticales}]
+private static final char OPEN_PAREN_CHAR = TerminalTokenExpression.OPEN_PAREN.charAt(0);
+private static final char CLOSE_PAREN_CHAR = TerminalTokenExpression.CLOSE_PAREN.charAt(0);
+
+private List<String> tokenize(String ruleText) {
+    List<String> tokens = new ArrayList<>();
+    StringBuilder currentToken = new StringBuilder();
+
+    for (int i = 0, len = ruleText.length(); i < len; i++) {
+        char ch = ruleText.charAt(i);
+        if (Character.isWhitespace(ch)) {
+            flushToken(currentToken, tokens);
+        } else if (ch == OPEN_PAREN_CHAR) {
+            flushToken(currentToken, tokens);
+            tokens.add(TerminalTokenExpression.OPEN_PAREN);
+        } else if (ch == CLOSE_PAREN_CHAR) {
+            flushToken(currentToken, tokens);
+            tokens.add(TerminalTokenExpression.CLOSE_PAREN);
+        } else {
+            currentToken.append(Character.toUpperCase(ch));
+        }
+    }
+    flushToken(currentToken, tokens);
+    return tokens;
+}
+
+private void flushToken(StringBuilder currentToken, List<String> tokens) {
+    if (currentToken.length() > 0) {
+        tokens.add(currentToken.toString().toUpperCase(Locale.ROOT));
+        currentToken.setLength(0);
+    }
+}
+\end{lstlisting}
+
+\section{Validación Temprana en el Punto de Entrada}
+
+En el estado original, \texttt{Main} leía cinco entradas consecutivas antes de construir \texttt{TravelContext}; si el primer dato estaba vacío, el usuario debía completar los cuatro restantes antes de recibir el error. El nuevo \texttt{Main} extrae métodos auxiliares que validan cada lectura de inmediato mediante \texttt{readRequiredInput}.
+
+\begin{lstlisting}[caption={Cambio en \texttt{Main}: lectura interactiva con fallo inmediato por campo}]
+private static void evaluateCustomRuleInteractive(Client client) {
+    String customRuleText = readRequiredInput(
+            client,
+            "Ingrese la expresión booleana a evaluar: ",
+            "expresión booleana"
+    );
+    IAccessExpression customExpression = client.parseRule(customRuleText);
+    TravelContext customContext = captureTravelContextFailFast(client);
+    client.interpretExpression(customExpression, customContext);
+}
+
+private static String readRequiredInput(Client client, String prompt, String fieldName) {
+    client.show(prompt);
+    String value = client.nextLine();
+    if (value == null || value.trim().isEmpty()) {
+        throw new IllegalArgumentException("El campo '" + fieldName + "' no puede ser nulo ni vacío.");
+    }
+    return value.trim();
+}
+\end{lstlisting}
+
+\section{Segregación de Pruebas Unitarias en JUnit 5}
+
+El archivo monolítico \texttt{InterpreterTest} agrupaba en una sola clase las pruebas del árbol de expresiones, del parser, del validador y del controlador. La refactorización divide esa suite en cuatro clases de prueba independientes según la unidad bajo verificación:
+
+\begin{itemize}
+\item \textbf{ExpressionTreeTest}: Evalúa tablas de verdad sobre árboles compuestos con \texttt{TerminalTokenExpression}, \texttt{AndExpression}, \texttt{OrExpression} y \texttt{NotExpression}, junto con la salida cruda de \texttt{TravelContext.toString()}.
+\item \textbf{BooleanRuleParserTest}: Comprueba la jerarquía de precedencia (\texttt{NOT} sobre \texttt{AND} sobre \texttt{OR}), paréntesis anidados, negaciones encadenadas y rechazo de reglas mal formadas.
+\item \textbf{StationValidatorTest}: Verifica la actualización de políticas en tiempo de ejecución y la presencia de \texttt{TravelContext.LINE\_DELIMITER} en los reportes crudos del validador.
+\item \textbf{ClientControllerTest}: Prueba las delegaciones de \texttt{Client} y la conversión de cadenas con delimitador a formato multilínea en \texttt{LineBreakFormatter}.
+\end{itemize}
+
+\begin{lstlisting}[caption={Fragmentos nuevos en \texttt{ExpressionTreeTest} y \texttt{ClientControllerTest} que verifican el corte de línea}]
+// En ExpressionTreeTest.java:
+@Test
+public void testTravelContextNormalizesTokensAndReturnsRawDelimitedToString() {
+    TravelContext context = new TravelContext(
+            "TULLAVE-201", "Calle 85", "zona norte", "hora valle", "dia habil"
+    );
+    String raw = context.toString();
+
+    assertTrue(context.hasToken("ZONA_NORTE"));
+    assertTrue(context.hasToken("hora valle"));
+    assertTrue(raw.contains(TravelContext.LINE_DELIMITER));
+    assertFalse(raw.contains(System.lineSeparator()));
+}
+
+// En ClientControllerTest.java:
+@Test
+public void testExternalLineBreakFormatterTransformsRawDelimitedStringIntoMultiline() {
+    TravelContext context = new TravelContext(
+            "TULLAVE-901", "Museo Nacional", "ZONA_CENTRO", "HORA_VALLE", "DIA_HABIL"
+    );
+
+    String rawText = context.toString();
+    String formattedText = LineBreakFormatter.format(rawText, TravelContext.LINE_DELIMITER);
+
+    assertTrue(rawText.contains(TravelContext.LINE_DELIMITER));
+    assertFalse(rawText.contains(System.lineSeparator()));
+    assertTrue(formattedText.contains(System.lineSeparator()));
+    assertFalse(formattedText.contains(TravelContext.LINE_DELIMITER));
+}
+\end{lstlisting}
+
+\end{document}

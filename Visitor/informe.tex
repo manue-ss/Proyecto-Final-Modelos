@@ -1,0 +1,479 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\graphicspath{{img/}}
+\newcommand{\imagenSegura}[2][0.8\linewidth]{%
+  \IfFileExists{img/#2}{\includegraphics[width=#1]{#2}}{%
+    \fbox{\parbox{#1}{\centering\vspace{2cm}\texttt{[Falta imagen: \detokenize{#2}]}\vspace{2cm}}}}}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[htt]{hyphenat}
+\usepackage[expansion=false]{microtype}
+\setlength{\emergencystretch}{3em}
+\DeclareUnicodeCharacter{00A0}{ }
+
+\usepackage{listings}
+\usepackage{xcolor}
+
+\definecolor{colorFondo}{rgb}{0.98,0.98,0.98}
+\definecolor{colorComentario}{rgb}{0.55,0.55,0.55}
+\definecolor{colorPalabraClave}{rgb}{0.00,0.20,0.60}
+\definecolor{colorClases}{rgb}{0.16,0.50,0.50}
+\definecolor{colorAnotacion}{rgb}{0.60,0.50,0.00}
+\definecolor{colorString}{rgb}{0.03,0.45,0.27}
+\definecolor{colorTexto}{rgb}{0.15,0.15,0.15}
+\definecolor{colorNumeroLinea}{rgb}{0.70,0.70,0.70}
+
+\lstdefinestyle{estiloJava}{
+  language=Java,
+  backgroundcolor=\color{colorFondo},
+  commentstyle=\color{colorComentario}\itshape,
+  keywordstyle=\color{colorPalabraClave}\bfseries,
+  ndkeywords={String, Double, Integer, System, List, ArrayList, Map, HashMap, LinkedHashMap, Properties, Path, Files, Pattern, Matcher, Locale, Collections, Main, Client, IIn, IOut, ConsoleIn, ConsoleOut, LineBreakFormatter, AppConfig, WheelSpec, WheelRegistry, IVehicleVisitor, IVehicle, AbstractVehicle, Bus, Uber, Motorcycle, GasStationVisitor, MechanicWorkshopVisitor, IServiceCenterFleet, ServiceCenterFleet, VisitorTest, VehicleModelTest, GasStationVisitorTest, MechanicWorkshopVisitorTest, ServiceCenterFleetTest, ClientControllerTest},
+  ndkeywordstyle=\color{colorClases}\bfseries,
+  alsoletter={@},
+  morekeywords={[2]@Override, @author, @version},
+  keywordstyle={[2]\color{colorAnotacion}\bfseries},
+  stringstyle=\color{colorString},
+  basicstyle=\ttfamily\footnotesize\color{colorTexto},
+  breaklines=true,
+  captionpos=b,
+  keepspaces=true,
+  numbers=left,
+  numbersep=10pt,
+  showstringspaces=false,
+  tabsize=4,
+  frame=single,
+  rulecolor=\color{colorNumeroLinea},
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+           {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+           {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {¿}{{?`}}1 {¡}{{!`}}1
+}
+
+\lstset{style=estiloJava}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{4cm}
+  {\Huge \bfseries Patrón de Comportamiento: Visitor \par}
+  \vspace{1.5cm}
+  {\Large Modelos de Programación \\ Grupo 84 \par}
+  \vspace{4cm}
+  {\Large Juan Manuel Salazar Salazar \\ \texttt{20251020026} \par}
+  \vfill
+  {\large Universidad Distrital Francisco José de Caldas \\ Noviembre 2026 \par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Externalización de Constantes y Registro de Llantas}
+\label{sec:configuracion_registro}
+
+La versión base definía constantes fijas dentro de las clases Java, como \texttt{EPSILON} en \texttt{AbstractVehicle} y el número de ruedas en cada subclase. \texttt{GasStationVisitor} y \texttt{MechanicWorkshopVisitor} también guardaban precios predeterminados en atributos \texttt{static final}. La versión actual traslada esos parámetros al archivo \texttt{config.properties} y delega su lectura a la nueva clase \texttt{AppConfig}. \texttt{AppConfig} carga el archivo al iniciar y guarda los números convertidos en los mapas \texttt{INT\_CACHE} y \texttt{DOUBLE\_CACHE} para no repetir conversiones de texto.
+
+\begin{lstlisting}[caption={Carga de propiedades y caché numérica en \texttt{AppConfig}.}]
+public final class AppConfig {
+
+    private static final String DEFAULT_PROPERTIES_RESOURCE = "/config.properties";
+    private static final Properties PROPERTIES = new Properties();
+    private static final Map<String, Integer> INT_CACHE = new HashMap<>();
+    private static final Map<String, Double> DOUBLE_CACHE = new HashMap<>();
+
+    private static void resetAndLoad(InputStream input) throws IOException {
+        PROPERTIES.clear();
+        INT_CACHE.clear();
+        DOUBLE_CACHE.clear();
+        PROPERTIES.load(input);
+    }
+
+    public static int getInt(String key) {
+        String normalizedKey = (key != null) ? key.trim() : "";
+        Integer cached = INT_CACHE.get(normalizedKey);
+        if (cached != null) {
+            return cached;
+        }
+        String raw = getString(normalizedKey);
+        int parsed = Integer.parseInt(raw);
+        INT_CACHE.put(normalizedKey, parsed);
+        return parsed;
+    }
+
+    public static double getDouble(String key) {
+        String normalizedKey = (key != null) ? key.trim() : "";
+        Double cached = DOUBLE_CACHE.get(normalizedKey);
+        if (cached != null) {
+            return cached;
+        }
+        String raw = getString(normalizedKey);
+        double parsed = Double.parseDouble(raw);
+        DOUBLE_CACHE.put(normalizedKey, parsed);
+        return parsed;
+    }
+}
+\end{lstlisting}
+
+En el estado inicial, \texttt{Bus}, \texttt{Uber} y \texttt{Motorcycle} devolvían un único nombre de llanta fijo mediante métodos propios como \texttt{getHeavyWheelSpecification()}. El nuevo diseño reemplaza esos métodos fijos por la entidad \texttt{WheelSpec} y el registro \texttt{WheelRegistry}. \texttt{WheelRegistry} lee el catálogo inicial desde el archivo \texttt{wheels.json} y agrupa las llantas por tipo de vehículo en el mapa \texttt{WHEELS\_BY\_VEHICLE}. Además, el método \texttt{registerWheel} agrega o actualiza tipos de llantas en memoria durante la ejecución sin tocar las clases de los vehículos.
+
+\begin{lstlisting}[caption={Lectura de \texttt{wheels.json} y registro de llantas en \texttt{WheelRegistry}.}]
+public final class WheelRegistry {
+
+    private static final String DEFAULT_JSON_RESOURCE = "/wheels.json";
+    private static final Map<String, List<WheelSpec>> WHEELS_BY_VEHICLE = new LinkedHashMap<>();
+
+    public static WheelSpec registerWheel(String vehicleType, String wheelName, double unitPrice) {
+        WheelSpec newSpec = new WheelSpec(vehicleType, wheelName, unitPrice);
+        String key = newSpec.getVehicleType().toUpperCase(Locale.ROOT);
+        List<WheelSpec> list = WHEELS_BY_VEHICLE.computeIfAbsent(key, k -> new ArrayList<>());
+
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i).getName().equalsIgnoreCase(newSpec.getName())) {
+                list.set(i, newSpec);
+                return newSpec;
+            }
+        }
+        list.add(newSpec);
+        return newSpec;
+    }
+
+    public static List<WheelSpec> getWheelsForVehicleType(String vehicleType) {
+        if (vehicleType == null || vehicleType.trim().isEmpty()) {
+            throw new IllegalArgumentException("El tipo de vehículo no puede ser nulo ni vacío.");
+        }
+        List<WheelSpec> specs = WHEELS_BY_VEHICLE.get(vehicleType.trim().toUpperCase(Locale.ROOT));
+        if (specs == null || specs.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "No hay llantas registradas en el sistema para el tipo de vehículo: " + vehicleType);
+        }
+        return Collections.unmodifiableList(specs);
+    }
+}
+\end{lstlisting}
+
+\texttt{AbstractVehicle} ahora concentra los atributos \texttt{fuelSpecification} y \texttt{wheelSpec}, que antes estaban repartidos como métodos fijos en las subclases. El método \texttt{getVehicleType()} en \texttt{AbstractVehicle} obtiene el nombre de la subclase con \texttt{getClass().getSimpleName()}, eliminando esa sobrescritura en \texttt{Bus}, \texttt{Uber} y \texttt{Motorcycle}. El método \texttt{setWheelSpec} comprueba que la llanta recibida coincida con el tipo del vehículo antes de guardarla. Así, las subclases como \texttt{Bus} solo pasan sus claves de configuración al constructor padre y definen \texttt{accept}.
+
+\begin{lstlisting}[caption={Resolución de tipo por reflexión y atributos genéricos en \texttt{AbstractVehicle} y \texttt{Bus}.}]
+public abstract class AbstractVehicle implements IVehicle {
+
+    private final String fuelSpecification;
+    private WheelSpec wheelSpec;
+
+    @Override
+    public final String getVehicleType() {
+        return getClass().getSimpleName();
+    }
+
+    @Override
+    public final void setWheelSpec(WheelSpec wheelSpec) {
+        if (wheelSpec == null) {
+            throw new IllegalArgumentException("La especificación de llanta no puede ser nula.");
+        }
+        if (!wheelSpec.isCompatibleWith(getVehicleType())) {
+            throw new IllegalArgumentException(
+                    "La llanta '" + wheelSpec.getName() + "' (" + wheelSpec.getVehicleType()
+                            + ") no es compatible con un vehículo de tipo " + getVehicleType() + ".");
+        }
+        this.wheelSpec = wheelSpec;
+    }
+}
+
+public class Bus extends AbstractVehicle {
+
+    public Bus(String licensePlate, double tankCapacity, double currentFuel, int wornWheels, WheelSpec wheelSpec) {
+        super(
+                licensePlate,
+                tankCapacity,
+                currentFuel,
+                AppConfig.getInt("vehicle.bus.wheels"),
+                wornWheels,
+                AppConfig.getString("fuel.bus.specification"),
+                wheelSpec
+        );
+    }
+
+    @Override
+    public String accept(IVehicleVisitor visitor) {
+        if (visitor == null) {
+            throw new IllegalArgumentException("El visitante no puede ser nulo.");
+        }
+        return visitor.visit(this);
+    }
+}
+\end{lstlisting}
+
+\section{Desacoplamiento de Formato y Estructura del Modelo}
+\label{sec:formato_modelo}
+
+En la versión guardada inicialmente, \texttt{AbstractVehicle.formatState()} y los visitantes armaban cadenas multilínea con espacios de alineación y saltos \texttt{\%n}. Ese diseño mezclaba la representación de datos del modelo con el formato visual de la consola. El cambio sustituye \texttt{formatState()} por el método estándar \texttt{toString()}, que concatena los campos usando el delimitador \texttt{format.line.delimiter} leído desde \texttt{AppConfig}. En el paquete \texttt{view}, la nueva clase \texttt{LineBreakFormatter} corta la cadena cruda por ese delimitador e inserta los saltos de línea para pantalla.
+
+\begin{lstlisting}[caption={Cadena cruda con delimitador en \texttt{AbstractVehicle.toString()} y corte en \texttt{LineBreakFormatter}.}]
+// En AbstractVehicle:
+@Override
+public String toString() {
+    String delimiter = AppConfig.getLineDelimiter();
+    return "Tipo: " + getVehicleType()
+            + delimiter + "Placa: " + licensePlate
+            + delimiter + String.format(Locale.US, "Combustible: %.2f / %.2f gal", currentFuel, tankCapacity)
+            + delimiter + "Ruedas desgastadas: " + wornWheels + " / " + totalWheels
+            + delimiter + "Llanta equipada: " + wheelSpec.getName();
+}
+
+// En LineBreakFormatter (paquete view):
+public static String format(String rawText, String lineDelimiter) {
+    if (rawText == null || rawText.isEmpty()) {
+        return "";
+    }
+    if (lineDelimiter == null || lineDelimiter.isEmpty()) {
+        return rawText;
+    }
+    String[] segments = rawText.split(Pattern.quote(lineDelimiter));
+    StringBuilder formatted = new StringBuilder();
+    for (int i = 0; i < segments.length; i++) {
+        if (i > 0) {
+            formatted.append(System.lineSeparator());
+        }
+        formatted.append("  ").append(segments[i].trim());
+    }
+    return formatted.toString();
+}
+\end{lstlisting}
+
+\texttt{GasStationVisitor} y \texttt{MechanicWorkshopVisitor} repetían la validación de referencias nulas, el cálculo del cobro y la construcción del texto en los tres métodos \texttt{visit}. La actualización incorpora \texttt{loadFuel}, \texttt{replaceWornWheels}, \texttt{getFuelSpecification} y \texttt{getWheelSpec} en la interfaz \texttt{IVehicle}. Con ese contrato común, cada sobrecarga \texttt{visit(Bus)}, \texttt{visit(Uber)} y \texttt{visit(Motorcycle)} conserva el doble despacho (selección del método según el tipo concreto) y delega el cálculo a \texttt{processRefuel} o \texttt{processWheelSale}. Ambos métodos privados devuelven cadenas crudas separadas por el delimitador configurado.
+
+\begin{lstlisting}[caption={Unificación del suministro y venta de llantas en \texttt{GasStationVisitor} y \texttt{MechanicWorkshopVisitor}.}]
+// En GasStationVisitor:
+@Override
+public String visit(Bus bus) {
+    return processRefuel(bus, dieselPricePerGallon);
+}
+
+private String processRefuel(IVehicle vehicle, double unitPrice) {
+    if (vehicle == null) {
+        throw new IllegalArgumentException("El vehículo a tanquear no puede ser nulo.");
+    }
+    double missing = vehicle.getMissingFuel();
+    if (missing <= 0) {
+        throw new IllegalArgumentException(
+                "El tanque del vehículo " + vehicle.getLicensePlate() + " ya está lleno.");
+    }
+    vehicle.loadFuel(missing);
+    double total = missing * unitPrice;
+    String delimiter = AppConfig.getLineDelimiter();
+
+    return "Servicio: Estación de Servicio"
+            + delimiter + "Vehículo: " + vehicle.getVehicleType() + " (" + vehicle.getLicensePlate() + ")"
+            + delimiter + "Combustible: " + vehicle.getFuelSpecification()
+            + delimiter + String.format(Locale.US, "Galones suministrados: %.2f gal", missing)
+            + delimiter + String.format(Locale.US, "Precio por galón: $%.2f", unitPrice)
+            + delimiter + String.format(Locale.US, "Total facturado: $%.2f", total);
+}
+
+// En MechanicWorkshopVisitor:
+private String processWheelSale(IVehicle vehicle) {
+    if (vehicle == null) {
+        throw new IllegalArgumentException("El vehículo a atender en el taller no puede ser nulo.");
+    }
+    int worn = vehicle.getWornWheels();
+    if (worn <= 0) {
+        throw new IllegalArgumentException(
+                "El vehículo " + vehicle.getLicensePlate() + " no requiere cambio de ruedas.");
+    }
+    WheelSpec wheelSpec = vehicle.getWheelSpec();
+    double unitPrice = wheelSpec.getUnitPrice();
+
+    vehicle.replaceWornWheels(worn);
+    double total = worn * unitPrice;
+    String delimiter = AppConfig.getLineDelimiter();
+
+    return "Servicio: Taller Mecánico"
+            + delimiter + "Vehículo: " + vehicle.getVehicleType() + " (" + vehicle.getLicensePlate() + ")"
+            + delimiter + "Pieza vendida: " + wheelSpec.getName()
+            + delimiter + "Cantidad instalada: " + worn + " unidad(es)"
+            + delimiter + String.format(Locale.US, "Precio unitario: $%.2f", unitPrice)
+            + delimiter + String.format(Locale.US, "Total facturado: $%.2f", total);
+}
+\end{lstlisting}
+
+\texttt{ServiceCenterFleet} guardaba los vehículos en un \texttt{ArrayList} y recorría toda la colección con ciclos \texttt{for} para buscar placas o detectar duplicados. La nueva versión sustituye esa lista por un \texttt{LinkedHashMap} llamado \texttt{vehiclesByPlate}, donde la clave es la placa en mayúsculas. Este mapa conserva el orden de llegada de los vehículos y resuelve \texttt{registerVehicle}, \texttt{findVehicleByPlate} y \texttt{existsVehicle} en una sola consulta por clave. Además, la interfaz \texttt{IServiceCenterFleet} suma los métodos \texttt{existsVehicle} e \texttt{isEmpty} para apoyar las validaciones tempranas del controlador.
+
+\begin{lstlisting}[caption={Indexación por placa con \texttt{LinkedHashMap} en \texttt{ServiceCenterFleet}.}]
+public class ServiceCenterFleet implements IServiceCenterFleet {
+
+    private final Map<String, IVehicle> vehiclesByPlate;
+
+    public ServiceCenterFleet() {
+        this.vehiclesByPlate = new LinkedHashMap<>();
+    }
+
+    @Override
+    public void registerVehicle(IVehicle vehicle) {
+        if (vehicle == null) {
+            throw new IllegalArgumentException("No se puede registrar un vehículo nulo.");
+        }
+        String plateKey = vehicle.getLicensePlate();
+        if (vehiclesByPlate.containsKey(plateKey)) {
+            throw new IllegalArgumentException("Ya existe un vehículo registrado con la placa " + plateKey + ".");
+        }
+        vehiclesByPlate.put(plateKey, vehicle);
+    }
+
+    @Override
+    public IVehicle findVehicleByPlate(String licensePlate) {
+        if (licensePlate == null || licensePlate.trim().isEmpty()) {
+            throw new IllegalArgumentException("La placa de búsqueda no puede ser nula ni vacía.");
+        }
+        String normalized = licensePlate.trim().toUpperCase();
+        IVehicle vehicle = vehiclesByPlate.get(normalized);
+        if (vehicle == null) {
+            throw new IllegalArgumentException("No se encontró un vehículo con la placa " + normalized + ".");
+        }
+        return vehicle;
+    }
+
+    @Override
+    public boolean existsVehicle(String licensePlate) {
+        if (licensePlate == null || licensePlate.trim().isEmpty()) {
+            return false;
+        }
+        return vehiclesByPlate.containsKey(licensePlate.trim().toUpperCase());
+    }
+}
+\end{lstlisting}
+
+\section{Validación Temprana en el Controlador y Punto de Entrada}
+\label{sec:fail_fast}
+
+En el código original, \texttt{Main} pedía el tipo de vehículo, la placa, la capacidad del tanque, el combustible actual y las ruedas desgastadas antes de validar el tipo. Si el usuario ingresaba una opción de tipo inexistente o una placa repetida, el programa seguía pidiendo el resto de datos antes de lanzar la excepción. Para corregir ese comportamiento y aplicar fallo temprano (detener el flujo apenas entra un dato inválido), \texttt{Client} expone \texttt{hasRegisteredVehicles}, \texttt{findVehicleByPlate} y \texttt{existsVehicleWithPlate}. \texttt{Client} también centraliza la llamada a \texttt{LineBreakFormatter} dentro del método privado \texttt{formatRaw}.
+
+\begin{lstlisting}[caption={Métodos de consulta temprana y formateo delegado en \texttt{Client}.}]
+public boolean hasRegisteredVehicles() {
+    return !fleet.isEmpty();
+}
+
+public IVehicle findVehicleByPlate(String licensePlate) {
+    return fleet.findVehicleByPlate(licensePlate);
+}
+
+public boolean existsVehicleWithPlate(String licensePlate) {
+    return fleet.existsVehicle(licensePlate);
+}
+
+private String formatRaw(String rawText) {
+    return LineBreakFormatter.format(rawText, AppConfig.getLineDelimiter());
+}
+\end{lstlisting}
+
+\texttt{Main} ahora valida cada dato inmediatamente después de leerlo por consola. Si el usuario elige una opción de atención entre \texttt{2} y \texttt{5} cuando la flota está vacía, \texttt{Main} lanza \texttt{IllegalArgumentException} sin pedir ninguna placa. En \texttt{registerVehicleFailFast}, el método comprueba en orden el tipo de vehículo, la placa duplicada, la capacidad del tanque, el nivel de combustible y las ruedas desgastadas. Al final del registro, \texttt{Main} consulta \texttt{WheelRegistry.getWheelsForVehicleType} para mostrar el menú de llantas disponibles y agrega la opción \texttt{6} para registrar nuevas llantas.
+
+\begin{lstlisting}[caption={Validación inmediata paso a paso y menú de llantas en \texttt{Main}.}]
+private static void registerVehicleFailFast(Client client) {
+    client.showLine("\nTipo de vehículo:");
+    for (int i = 0; i < VEHICLE_TYPES.length; i++) {
+        client.showLine((i + 1) + ". " + VEHICLE_TYPES[i] + " (" + AppConfig.getInt(WHEEL_KEYS[i]) + " ruedas)");
+    }
+    client.show("Seleccione tipo: ");
+    int typeOption = client.nextInt();
+    if (typeOption < 1 || typeOption > VEHICLE_TYPES.length) {
+        throw new IllegalArgumentException("Tipo de vehículo inválido. Seleccione 1, 2 o 3.");
+    }
+
+    String vehicleTypeName = VEHICLE_TYPES[typeOption - 1];
+    int maxWheels = AppConfig.getInt(WHEEL_KEYS[typeOption - 1]);
+
+    client.show("Ingrese la placa: ");
+    String plate = client.nextLine();
+    if (plate == null || plate.trim().isEmpty()) {
+        throw new IllegalArgumentException("La placa del vehículo no puede ser nula ni vacía.");
+    }
+    if (client.existsVehicleWithPlate(plate)) {
+        throw new IllegalArgumentException(
+                "Ya existe un vehículo registrado con la placa " + plate.trim().toUpperCase() + ".");
+    }
+
+    client.show("Ingrese la capacidad del tanque (galones): ");
+    double tankCapacity = client.nextDouble();
+    if (tankCapacity <= 0) {
+        throw new IllegalArgumentException("La capacidad del tanque debe ser mayor que cero.");
+    }
+
+    client.show("Ingrese el combustible actual (galones): ");
+    double currentFuel = client.nextDouble();
+    if (currentFuel < 0 || currentFuel > tankCapacity) {
+        throw new IllegalArgumentException(
+                "El combustible actual debe estar entre 0 y la capacidad del tanque (" + tankCapacity + " gal).");
+    }
+
+    client.show("Ingrese la cantidad de ruedas desgastadas (0 - " + maxWheels + "): ");
+    int wornWheels = client.nextInt();
+    if (wornWheels < 0 || wornWheels > maxWheels) {
+        throw new IllegalArgumentException(
+                "Las ruedas desgastadas para " + vehicleTypeName + " deben estar entre 0 y " + maxWheels + ".");
+    }
+
+    List<WheelSpec> availableWheels = WheelRegistry.getWheelsForVehicleType(vehicleTypeName);
+    client.showLine("\nTipos de llanta registrados en el sistema para " + vehicleTypeName + ":");
+    for (int i = 0; i < availableWheels.size(); i++) {
+        WheelSpec spec = availableWheels.get(i);
+        client.showLine(String.format("%d. %s ($%.2f c/u)", i + 1, spec.getName(), spec.getUnitPrice()));
+    }
+    client.show("Seleccione el tipo de llanta (1 - " + availableWheels.size() + "): ");
+    int wheelChoice = client.nextInt();
+    if (wheelChoice < 1 || wheelChoice > availableWheels.size()) {
+        throw new IllegalArgumentException(
+                "Opción de llanta inválida. Debe estar entre 1 y " + availableWheels.size() + ".");
+    }
+
+    WheelSpec selectedWheel = availableWheels.get(wheelChoice - 1);
+    IVehicle vehicle = instantiateVehicle(typeOption, plate, tankCapacity, currentFuel, wornWheels, selectedWheel);
+    client.registerVehicle(vehicle);
+}
+\end{lstlisting}
+
+\section{Segregación de Pruebas Unitarias}
+\label{sec:segregacion_pruebas}
+
+El proyecto original agrupaba todas las pruebas en la única clase \texttt{VisitorTest}, mezclando validaciones de vehículos, estación de servicio, taller, flota y controlador. La refactorización elimina \texttt{VisitorTest} y divide las pruebas en cinco clases independientes según la responsabilidad de cada componente. \texttt{VehicleModelTest} comprueba las invariantes de \texttt{AbstractVehicle}, la resolución del tipo con \texttt{getClass().getSimpleName()} y la salida cruda de \texttt{toString()}. \texttt{GasStationVisitorTest} y \texttt{MechanicWorkshopVisitorTest} aíslan las pruebas de cada visitante, mientras que \texttt{ServiceCenterFleetTest} y \texttt{ClientControllerTest} evalúan la colección y el controlador.
+
+\begin{lstlisting}[caption={Pruebas segregadas en \texttt{VehicleModelTest} y \texttt{MechanicWorkshopVisitorTest}.}]
+// En VehicleModelTest:
+@Test
+public void testClassicToStringUsesConfiguredLineDelimiterAndGenericWheelSpec() {
+    String delimiter = AppConfig.getLineDelimiter();
+    WheelSpec touringSpec = WheelRegistry.getWheelsForVehicleType("Motorcycle").get(1);
+    IVehicle moto = new Motorcycle("MOT777", 4.0, 1.5, 1, touringSpec);
+
+    String rawToString = moto.toString();
+
+    assertTrue(rawToString.contains(delimiter));
+    assertFalse(rawToString.contains("\n"));
+    assertTrue(rawToString.contains("Tipo: Motorcycle"));
+    assertTrue(rawToString.contains("Placa: MOT777"));
+    assertTrue(rawToString.contains(touringSpec.getName()));
+}
+
+// En MechanicWorkshopVisitorTest:
+@Test
+public void testDynamicRegistrationOfNewWheelTypeFromCode() {
+    WheelSpec customEnduroWheel = WheelRegistry.registerWheel(
+            "Motorcycle",
+            "Rueda Enduro Taco Off-Road (Rin 21)",
+            310000.0
+    );
+    IVehicle enduroMoto = new Motorcycle("END999", 4.0, 2.0, 2, customEnduroWheel);
+
+    String report = enduroMoto.accept(workshop);
+
+    assertEquals(0, enduroMoto.getWornWheels());
+    assertTrue(report.contains("Rueda Enduro Taco Off-Road (Rin 21)"));
+    assertTrue(report.contains("$620000.00"));
+}
+\end{lstlisting}
+
+\end{document}

@@ -1,0 +1,32 @@
+[
+  {
+    "vehicleType": "Bus",
+    "name": "Rueda Radial de Carga (Rin 22.5)",
+    "price": 1400000.0
+  },
+  {
+    "vehicleType": "Bus",
+    "name": "Rueda Artillera Reforzada (Rin 22.5)",
+    "price": 1650000.0
+  },
+  {
+    "vehicleType": "Uber",
+    "name": "Rueda Urbana Automovil (Rin 15)",
+    "price": 350000.0
+  },
+  {
+    "vehicleType": "Uber",
+    "name": "Rueda Todo Clima Baja Friccion (Rin 16)",
+    "price": 420000.0
+  },
+  {
+    "vehicleType": "Motorcycle",
+    "name": "Rueda Pistera de Motocicleta (Rin 17)",
+    "price": 220000.0
+  },
+  {
+    "vehicleType": "Motorcycle",
+    "name": "Rueda Touring Tubeless (Rin 18)",
+    "price": 260000.0
+  }
+]
