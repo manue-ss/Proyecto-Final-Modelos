@@ -37,10 +37,9 @@ public abstract class AbstractTopUpMachine implements ITopUpMachine {
         TransitAccount.validateCredential(credential);
         TransitAccount account = repository.findOrCreate(credential);
         account.credit(amount);
-        this.lastReceipt = receiptTag
-                + " | Credencial: " + account.getMaskedCredentialId()
-                + " | Recarga: $" + amount
-                + " | Nuevo saldo: $" + account.getBalance();
+        this.lastReceipt = receiptTag + " " + account.getMaskedCredentialId()
+                + " — Recarga: $" + amount
+                + " — Nuevo saldo: $" + account.getBalance();
         return true;
     }
 
@@ -54,7 +53,7 @@ public abstract class AbstractTopUpMachine implements ITopUpMachine {
     @Override
     public void printReceipt() {
         if (lastReceipt.isBlank()) {
-            this.lastReceipt = receiptTag + " | Sin transacciones recientes.";
+            this.lastReceipt = receiptTag + " — Sin transacciones recientes.";
         }
     }
 

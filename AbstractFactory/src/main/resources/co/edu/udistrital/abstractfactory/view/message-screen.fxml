@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Priority?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.shape.Circle?>
+
+<VBox xmlns="http://javafx.com/javafx/23"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="co.edu.udistrital.abstractfactory.view.MessageScreenController"
+      stylesheets="@styles.css"
+      styleClass="display-shell"
+      spacing="14"
+      prefWidth="480"
+      prefHeight="290">
+    <HBox styleClass="display-top-bar" alignment="CENTER_LEFT" spacing="8">
+        <Circle fx:id="statusDot" radius="5" fill="#38BDF8"/>
+        <Label text="PANTALLA DE ANDÉN" styleClass="display-header-title"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Label fx:id="stationBadge" text="ESTACIÓN" styleClass="display-badge"/>
+    </HBox>
+    <VBox fx:id="screenPanel" alignment="CENTER" spacing="10" VBox.vgrow="ALWAYS" styleClass="display-center-base">
+        <Label fx:id="headlineLabel" text="BIENVENIDO" styleClass="display-headline" wrapText="true"/>
+        <Label fx:id="detailLabel" text="Presente su credencial en el lector" styleClass="display-detail" wrapText="true"/>
+    </VBox>
+    <HBox alignment="CENTER_LEFT">
+        <Label text="Red Multimodal de Transporte" styleClass="display-footer"/>
+        <Region HBox.hgrow="ALWAYS"/>
+        <Label fx:id="modeLabel" text="En espera" styleClass="display-footer"/>
+    </HBox>
+</VBox>

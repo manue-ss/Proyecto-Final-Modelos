@@ -6,11 +6,16 @@ package co.edu.udistrital.abstractfactory.model;
 public interface ITourniquet {
 
     /**
-     * Valida la credencial y descuenta la tarifa correspondiente si posee saldo suficiente.
+     * Valida la credencial y descuenta la tarifa correspondiente si posee saldo
+     * suficiente.
      *
      * @param credential identificador de la credencial del pasajero
-     * @return {@code true} si el acceso fue concedido; {@code false} si fue rechazado
-     * @throws IllegalArgumentException si la credencial es nula, vacía o supera el formato permitido
+     *
+     * @return {@code true} si el acceso fue concedido; {@code false} si fue
+     *         rechazado
+     *
+     * @throws IllegalArgumentException si la credencial es nula, vacía o supera
+     *                                  el formato permitido
      */
     boolean validateAccess(String credential);
 
@@ -34,7 +39,8 @@ public interface ITourniquet {
     /**
      * Indica si el torniquete se encuentra desbloqueado.
      *
-     * @return {@code true} si está desbloqueado; {@code false} en caso contrario
+     * @return {@code true} si está desbloqueado; {@code false} en caso
+     *         contrario
      */
     boolean isUnlocked();
 

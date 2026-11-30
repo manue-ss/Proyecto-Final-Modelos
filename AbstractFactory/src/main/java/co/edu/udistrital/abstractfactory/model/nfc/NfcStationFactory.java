@@ -8,7 +8,8 @@ import co.edu.udistrital.abstractfactory.model.domain.StationConfig;
 import co.edu.udistrital.abstractfactory.model.domain.TransitAccountRepository;
 
 /**
- * Fábrica concreta que produce dispositivos compatibles para estaciones NFC/Tarjeta Inteligente.
+ * Fábrica concreta que produce dispositivos compatibles para estaciones
+ * NFC/Tarjeta Inteligente.
  */
 public class NfcStationFactory implements MechanismFactory {
 
@@ -16,7 +17,8 @@ public class NfcStationFactory implements MechanismFactory {
     private final StationConfig config;
 
     /**
-     * Crea una fábrica NFC con un repositorio nuevo y la configuración por defecto.
+     * Crea una fábrica NFC con un repositorio nuevo y la configuración por
+     * defecto.
      */
     public NfcStationFactory() {
         this(new TransitAccountRepository(), StationConfig.loadDefault());
@@ -25,17 +27,24 @@ public class NfcStationFactory implements MechanismFactory {
     /**
      * Crea una fábrica NFC con repositorio y configuración inyectados.
      *
-     * @param repository repositorio de cuentas compartido por los dispositivos NFC
+     * @param repository repositorio de cuentas compartido por los dispositivos
+     *                   NFC
      * @param config     instantánea de tarifas de la estación
-     * @throws IllegalArgumentException si {@code repository} o {@code config} son nulos
+     *
+     * @throws IllegalArgumentException si {@code repository} o {@code config}
+     *                                  son nulos
      */
-    public NfcStationFactory(TransitAccountRepository repository, StationConfig config) {
+    public NfcStationFactory(TransitAccountRepository repository,
+            StationConfig config) {
         if (repository == null) {
-            throw new IllegalArgumentException("El repositorio de cuentas no puede ser nulo.");
+            throw new IllegalArgumentException(
+                    "El repositorio de cuentas no puede ser nulo.");
         }
         if (config == null) {
-            throw new IllegalArgumentException("La configuración de estación no puede ser nula.");
+            throw new IllegalArgumentException(
+                    "La configuración de estación no puede ser nula.");
         }
+
         this.repository = repository;
         this.config = config;
     }

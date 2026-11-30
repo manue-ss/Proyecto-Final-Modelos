@@ -1,7 +1,8 @@
 package co.edu.udistrital.abstractfactory.model;
 
 /**
- * Fábrica abstracta que declara la creación de una familia compatible de dispositivos de estación.
+ * Fábrica abstracta que declara la creación de una familia compatible de
+ * dispositivos de estación.
  */
 public interface MechanismFactory {
 

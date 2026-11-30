@@ -4,8 +4,9 @@ package co.edu.udistrital.io.view;
 import java.util.regex.Pattern;
 
 /**
- * Clase de utilidad externa que transforma cadenas crudas (toString y reportes del modelo)
- * en bloques multilínea utilizando el carácter de corte de línea configurado, preservando el SRP.
+ * Clase de utilidad externa que transforma cadenas crudas (toString y reportes
+ * del modelo) en bloques multilínea utilizando el carácter de corte de línea
+ * configurado, preservando el SRP.
  */
 public final class LineBreakFormatter {
 
@@ -13,10 +14,13 @@ public final class LineBreakFormatter {
     }
 
     /**
-     * Formatea una cadena cruda reemplazando el carácter de corte de línea por saltos de línea reales.
+     * Formatea una cadena cruda reemplazando el carácter de corte de línea por
+     * saltos de línea reales.
      *
-     * @param rawText       cadena cruda retornada por el modelo con delimitadores
+     * @param rawText       cadena cruda retornada por el modelo con
+     *                      delimitadores
      * @param lineDelimiter carácter o secuencia de corte de línea
+     *
      * @return cadena formateada en múltiples líneas para visualización
      */
     public static String format(String rawText, String lineDelimiter) {

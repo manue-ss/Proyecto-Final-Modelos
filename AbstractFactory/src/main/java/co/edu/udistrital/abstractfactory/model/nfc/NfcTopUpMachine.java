@@ -9,7 +9,8 @@ import co.edu.udistrital.abstractfactory.model.domain.TransitAccountRepository;
 public class NfcTopUpMachine extends AbstractTopUpMachine {
 
     /**
-     * Construye una terminal de recarga NFC conectada al repositorio de cuentas.
+     * Construye una terminal de recarga NFC conectada al repositorio de
+     * cuentas.
      *
      * @param repository repositorio compartido de cuentas NFC
      */

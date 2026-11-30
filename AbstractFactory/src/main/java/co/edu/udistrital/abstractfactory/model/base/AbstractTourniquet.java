@@ -11,16 +11,15 @@ public abstract class AbstractTourniquet implements ITourniquet {
 
     private final TransitAccountRepository repository;
     private final double fare;
-    private final String deviceTag;
     private boolean unlocked;
     private String lastStatus;
 
     /**
-     * Inicializa el torniquete con su repositorio de cuentas, tarifa y etiqueta de dispositivo.
+     * Inicializa el torniquete con su repositorio de cuentas y tarifa.
      *
      * @param repository repositorio de cuentas de la tecnología correspondiente
      * @param fare       tarifa finita mayor que cero aplicada al ingreso
-     * @param deviceTag  etiqueta identificadora para los mensajes de estado
+     * @param deviceTag  etiqueta identificadora del dispositivo
      * @throws IllegalArgumentException si algún argumento es nulo, vacío o no positivo
      */
     protected AbstractTourniquet(TransitAccountRepository repository, double fare, String deviceTag) {
@@ -35,9 +34,8 @@ public abstract class AbstractTourniquet implements ITourniquet {
         }
         this.repository = repository;
         this.fare = fare;
-        this.deviceTag = deviceTag.trim();
         this.unlocked = false;
-        this.lastStatus = "[" + this.deviceTag + "] Bloqueado en espera.";
+        this.lastStatus = "Torniquete bloqueado. Presente su credencial.";
     }
 
     @Override
@@ -46,16 +44,16 @@ public abstract class AbstractTourniquet implements ITourniquet {
         TransitAccount account = repository.find(credential);
         if (account == null) {
             lock();
-            showStatus("Lectura fallida: credencial no registrada en esta tecnología.");
+            showStatus("Credencial no registrada en esta tecnología.");
             return false;
         }
         if (!account.deductFare(fare)) {
             lock();
-            showStatus("Acceso denegado: saldo insuficiente ($" + account.getBalance() + "), tarifa $" + fare + ".");
+            showStatus("Saldo insuficiente ($" + account.getBalance() + "). Tarifa: $" + fare + ".");
             return false;
         }
         unlock();
-        showStatus("Acceso concedido (tarifa $" + fare + "). Saldo restante: $" + account.getBalance());
+        showStatus("Tarifa cobrada: $" + fare + ". Saldo restante: $" + account.getBalance());
         return true;
     }
 
@@ -71,7 +69,7 @@ public abstract class AbstractTourniquet implements ITourniquet {
 
     @Override
     public void showStatus(String message) {
-        this.lastStatus = "[" + deviceTag + "] " + (message == null ? "" : message);
+        this.lastStatus = message == null ? "" : message;
     }
 
     @Override

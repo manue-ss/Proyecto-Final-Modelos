@@ -11,6 +11,6 @@ public class NfcDisplay extends AbstractDisplay {
      * Construye una pantalla LED para estaciones NFC.
      */
     public NfcDisplay() {
-        super("LED Andén NFC", "PASE ADELANTE", "ACCESO DENEGADO");
+        super("Acerque su tarjeta inteligente NFC al lector", "PASE ADELANTE", "ACCESO DENEGADO");
     }
 }
