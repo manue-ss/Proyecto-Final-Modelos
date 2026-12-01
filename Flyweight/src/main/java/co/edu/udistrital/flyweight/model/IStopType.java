@@ -1,10 +1,10 @@
 package co.edu.udistrital.flyweight.model;
 
 /**
- * Contrato Flyweight que define el estado intrínseco compartido e inmutable
- * de un tipo de parada o vehículo en el mapa del sistema de transporte público.
+ * Contrato Flyweight sellado que define el estado intrínseco compartido e
+ * inmutable de un tipo de parada o vehículo en el sistema de transporte.
  */
-public interface IStopType {
+public sealed interface IStopType permits StopType {
 
     /**
      * Obtiene la clave única que identifica este tipo en el caché.
@@ -14,7 +14,8 @@ public interface IStopType {
     String getTypeKey();
 
     /**
-     * Obtiene la categoría operativa (por ejemplo, estación troncal o bus articulado).
+     * Obtiene la categoría operativa (por ejemplo, estación troncal o bus
+     * articulado).
      *
      * @return categoría del elemento
      */
@@ -42,13 +43,10 @@ public interface IStopType {
     int getStandardCapacity();
 
     /**
-     * Combina este estado intrínseco con el estado extrínseco de una unidad específica
-     * para producir los datos de renderizado en el tablero.
+     * Evalúa si una cantidad de pasajeros supera la capacidad estándar del tipo.
      *
-     * @param unitCode código único de la unidad o parada
-     * @param x coordenada horizontal en el mapa
-     * @param y coordenada vertical en el mapa
-     * @return estructura inmutable con los datos completos de renderizado
+     * @param passengerCount número de pasajeros a validar
+     * @return {@code true} si supera la capacidad estándar
      */
-    StopRenderData renderAt(String unitCode, double x, double y);
+    boolean exceedsCapacity(int passengerCount);
 }

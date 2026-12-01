@@ -12,11 +12,17 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Pruebas unitarias de caja negra para el controlador {@link Client}.
+ */
 class ClientControllerTest {
 
     private MemoryOut outDouble;
     private Client client;
 
+    /**
+     * Inicializa el controlador con un doble de salida en memoria antes de cada prueba.
+     */
     @BeforeEach
     void setUp() {
         outDouble = new MemoryOut();
@@ -25,6 +31,9 @@ class ClientControllerTest {
         client = new Client(fleetMap, view);
     }
 
+    /**
+     * Verifica que el registro por lote comparta un único tipo y reporte ahorro de memoria.
+     */
     @Test
     void registersBatchAndReportsMemorySavingsThroughView() {
         client.registerBatchStops(
@@ -45,9 +54,13 @@ class ClientControllerTest {
 
         assertTrue(outDouble.errors.isEmpty());
         assertTrue(outDouble.lines.stream().anyMatch(line ->
-                line.contains("Paradas creadas: 10") && line.contains("Instancias únicas StopType: 1")));
+                line.contains("Paradas creadas: 10")
+                        && line.contains("Instancias únicas StopType: 1")));
     }
 
+    /**
+     * Verifica la actualización de coordenadas y la entrega de errores a la vista.
+     */
     @Test
     void updatesPositionAndHandlesInvalidInputsGracefully() {
         client.registerStopWithType(
@@ -62,10 +75,14 @@ class ClientControllerTest {
         client.updateStopPosition("BUS-10", 4.6, -74.2);
         client.registerStopWithExistingType("BUS-11", 4.7, -74.3, "INEXISTENTE");
 
-        assertTrue(outDouble.lines.stream().anyMatch(line -> line.contains("BUS-10") && line.contains("4.60")));
+        assertTrue(outDouble.lines.stream().anyMatch(
+                line -> line.contains("BUS-10") && line.contains("4.60")));
         assertEquals(1, outDouble.errors.size());
     }
 
+    /**
+     * Doble de salida en memoria que captura mensajes estándar y errores sin usar consola.
+     */
     private static final class MemoryOut implements IOut {
 
         private final List<String> lines = new ArrayList<>();

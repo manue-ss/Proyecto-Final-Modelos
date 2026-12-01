@@ -12,11 +12,12 @@ public interface IStopTypeFactory {
      * Obtiene una instancia compartida de {@link IStopType} para la clave dada,
      * creándola en el caché si aún no existe.
      *
-     * @param key clave única del tipo
-     * @param category categoría operativa
-     * @param iconName nombre del ícono
-     * @param lineColor color de la línea
+     * @param key              clave única del tipo
+     * @param category         categoría operativa
+     * @param iconName         nombre del ícono
+     * @param lineColor        color de la línea
      * @param standardCapacity capacidad estándar
+     *
      * @return instancia compartida en caché
      */
     IStopType getStopType(
@@ -30,8 +31,11 @@ public interface IStopTypeFactory {
      * Recupera un tipo ya registrado a partir de su clave.
      *
      * @param key clave del tipo existente
+     *
      * @return instancia compartida en caché
-     * @throws IllegalArgumentException si la clave es nula/vacía o no existe en el caché
+     *
+     * @throws IllegalArgumentException si la clave es nula/vacía o no existe en
+     *                                  el caché
      */
     IStopType getRegisteredType(String key);
 
@@ -39,12 +43,14 @@ public interface IStopTypeFactory {
      * Indica si existe un tipo registrado para la clave indicada.
      *
      * @param key clave a consultar
+     *
      * @return {@code true} si el tipo está en caché
      */
     boolean containsType(String key);
 
     /**
-     * Retorna la cantidad de instancias únicas de Flyweight almacenadas en caché.
+     * Retorna la cantidad de instancias únicas de Flyweight almacenadas en
+     * caché.
      *
      * @return número de tipos únicos
      */

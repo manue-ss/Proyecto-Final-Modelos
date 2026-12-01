@@ -3,25 +3,26 @@ package co.edu.udistrital.flyweight.model;
 import java.util.List;
 
 /**
- * Contrato del tablero de monitoreo en tiempo real que gestiona las paradas
- * y vehículos de la flota aplicando el patrón Flyweight.
+ * Contrato del tablero de monitoreo en tiempo real que gestiona las paradas y
+ * vehículos de la flota aplicando el patrón Flyweight.
  */
 public interface IFleetMap {
 
     /**
-     * Registra una nueva parada o vehículo reutilizando o creando su tipo compartido.
+     * Registra una nueva parada o vehículo reutilizando o creando su tipo
+     * compartido.
      *
-     * @param unitCode código único de la unidad o parada
-     * @param x coordenada horizontal
-     * @param y coordenada vertical
-     * @param typeKey clave del tipo Flyweight
-     * @param category categoría operativa
-     * @param iconName ícono asociado
-     * @param lineColor color de la línea
+     * @param unitCode         código único de la unidad o parada
+     * @param x                coordenada horizontal
+     * @param y                coordenada vertical
+     * @param typeKey          clave del tipo Flyweight
+     * @param category         categoría operativa
+     * @param iconName         ícono asociado
+     * @param lineColor        color de la línea
      * @param standardCapacity capacidad estándar
-     * @return parada creada en el mapa
+     * @return parada creada de solo lectura en el mapa
      */
-    MapStop addStop(
+    IMapStop addStop(
             String unitCode,
             double x,
             double y,
@@ -32,31 +33,33 @@ public interface IFleetMap {
             int standardCapacity);
 
     /**
-     * Registra una nueva parada o vehículo reutilizando un tipo ya existente en el caché.
+     * Registra una nueva parada o vehículo reutilizando un tipo ya existente en
+     * el caché.
      *
      * @param unitCode código único de la unidad o parada
-     * @param x coordenada horizontal
-     * @param y coordenada vertical
-     * @param typeKey clave del tipo existente
-     * @return parada creada en el mapa
+     * @param x        coordenada horizontal
+     * @param y        coordenada vertical
+     * @param typeKey  clave del tipo existente
+     * @return parada creada de solo lectura en el mapa
      */
-    MapStop addStopWithExistingType(String unitCode, double x, double y, String typeKey);
+    IMapStop addStopWithExistingType(String unitCode, double x, double y,
+            String typeKey);
 
     /**
      * Actualiza la posición de una unidad existente en el mapa.
      *
      * @param unitCode código de la unidad a mover
-     * @param newX nueva coordenada X
-     * @param newY nueva coordenada Y
+     * @param newX     nueva coordenada X
+     * @param newY     nueva coordenada Y
      */
     void updateStopPosition(String unitCode, double newX, double newY);
 
     /**
-     * Retorna una vista inmutable de todas las paradas y vehículos en el mapa.
+     * Retorna una vista inmutable de solo lectura de las paradas registradas.
      *
-     * @return lista de elementos registrados
+     * @return lista inmutable de elementos registrados
      */
-    List<MapStop> getStops();
+    List<IMapStop> getStops();
 
     /**
      * Retorna los tipos Flyweight únicos actualmente en caché.
@@ -66,7 +69,8 @@ public interface IFleetMap {
     List<IStopType> getUniqueTypes();
 
     /**
-     * Calcula las estadísticas de uso de memoria entre paradas creadas y tipos únicos.
+     * Calcula las estadísticas de uso de memoria entre paradas creadas y tipos
+     * únicos.
      *
      * @return resumen estadístico de compartición Flyweight
      */

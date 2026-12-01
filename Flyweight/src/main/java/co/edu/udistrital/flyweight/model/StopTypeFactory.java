@@ -14,23 +14,17 @@ public class StopTypeFactory implements IStopTypeFactory {
     private final Map<String, IStopType> cache = new LinkedHashMap<>();
 
     @Override
-    public IStopType getStopType(
-            String key,
-            String category,
-            String iconName,
-            String lineColor,
-            int standardCapacity) {
+    public IStopType getStopType(String key, String category, String iconName,
+            String lineColor, int standardCapacity) {
         String normalizedKey = normalizeKey(key);
         IStopType existing = cache.get(normalizedKey);
+
         if (existing != null) {
             return existing;
         }
-        IStopType created = new StopType(
-                normalizedKey,
-                category,
-                iconName,
-                lineColor,
-                standardCapacity);
+
+        IStopType created = new StopType(normalizedKey, category, iconName,
+                lineColor, standardCapacity);
         cache.put(normalizedKey, created);
         return created;
     }
@@ -41,8 +35,10 @@ public class StopTypeFactory implements IStopTypeFactory {
         IStopType existing = cache.get(normalizedKey);
         if (existing == null) {
             throw new IllegalArgumentException(
-                    "No existe un tipo de parada o vehículo registrado con la clave '" + normalizedKey + "'.");
+                    "No existe un tipo de parada o vehículo registrado con la clave '"
+                    + normalizedKey + "'.");
         }
+
         return existing;
     }
 
@@ -51,6 +47,7 @@ public class StopTypeFactory implements IStopTypeFactory {
         if (key == null || key.isBlank()) {
             return false;
         }
+
         return cache.containsKey(normalizeKey(key));
     }
 
@@ -64,7 +61,11 @@ public class StopTypeFactory implements IStopTypeFactory {
         return List.copyOf(cache.values());
     }
 
+    /**
+     * Valida y normaliza a mayúsculas la clave de búsqueda en el caché.
+     */
     private String normalizeKey(String key) {
-        return ModelValidator.requireNonBlank(key, "clave de tipo").toUpperCase(Locale.ROOT);
+        return ModelValidator.requireNonBlank(key,
+                "clave de tipo").toUpperCase(Locale.ROOT);
     }
 }
