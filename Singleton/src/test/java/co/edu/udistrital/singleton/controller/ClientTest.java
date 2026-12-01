@@ -1,6 +1,7 @@
 package co.edu.udistrital.singleton.controller;
 
 import co.edu.udistrital.io.view.IOut;
+import co.edu.udistrital.singleton.model.ClockConfig;
 import co.edu.udistrital.singleton.model.IOperationalClock;
 import co.edu.udistrital.singleton.model.OperationalClock;
 import co.edu.udistrital.singleton.model.ShiftState;
@@ -27,9 +28,13 @@ class ClientTest {
     @BeforeEach
     void setUp() {
         clock = OperationalClock.getInstance();
-        if (!clock.isShiftOpen()) {
-            clock.openShift("Prueba");
-        }
+        clock.configure(new ClockConfig(
+                LocalTime.of(5, 0),
+                LocalTime.of(5, 0),
+                LocalTime.of(23, 0),
+                60_000L,
+                1
+        ));
         out = new MemoryOut();
         IClockView view = new ConsoleClockView(out);
         client = new Client(clock, view);

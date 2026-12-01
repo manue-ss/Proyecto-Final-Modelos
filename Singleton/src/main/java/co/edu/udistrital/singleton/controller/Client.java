@@ -6,8 +6,9 @@ import co.edu.udistrital.singleton.view.IClockView;
 import java.util.Objects;
 
 /**
- * Controlador de caja negra que media entre la vista y el modelo Singleton {@link IOperationalClock}.
- * Orquesta los casos de uso del centro de control y delega resultados o errores a {@link IClockView}.
+ * Controlador de caja negra que media entre la vista y el modelo Singleton
+ * {@link IOperationalClock}. Orquesta los casos de uso del centro de control y
+ * delega resultados o errores a {@link IClockView}.
  */
 public class Client {
 
@@ -15,14 +16,17 @@ public class Client {
     private final IClockView view;
 
     /**
-     * Construye el controlador inyectando las abstracciones del reloj operativo y la vista.
+     * Construye el controlador inyectando las abstracciones del reloj operativo
+     * y la vista.
      *
      * @param clock abstracción del reloj operativo único
-     * @param view abstracción de presentación de salida
+     * @param view  abstracción de presentación de salida
      */
     public Client(IOperationalClock clock, IClockView view) {
-        this.clock = Objects.requireNonNull(clock, "El reloj operativo no puede ser nulo.");
-        this.view = Objects.requireNonNull(view, "La vista de reloj no puede ser nula.");
+        this.clock = Objects.requireNonNull(clock,
+                "El reloj operativo no puede ser nulo.");
+        this.view = Objects.requireNonNull(view,
+                "La vista de reloj no puede ser nula.");
     }
 
     /**
@@ -34,7 +38,8 @@ public class Client {
         try {
             String validConsumer = validateConsumer(consumerName);
             view.showStatus(clock.getSnapshot(), validConsumer);
-        } catch (RuntimeException e) {
+        }
+        catch (RuntimeException e) {
             view.showError(e.getMessage());
         }
     }
@@ -43,13 +48,15 @@ public class Client {
      * Avanza la hora oficial del reloj en los minutos indicados.
      *
      * @param consumerName subsistema que solicita el avance
-     * @param minutes cantidad de minutos positivos a avanzar
+     * @param minutes      cantidad de minutos positivos a avanzar
      */
     public void advanceMinutes(String consumerName, int minutes) {
         try {
             clock.advanceMinutes(minutes, consumerName);
-            view.showMinutesAdvanced(consumerName.trim(), minutes, clock.getSnapshot());
-        } catch (RuntimeException e) {
+            view.showMinutesAdvanced(consumerName.trim(), minutes,
+                    clock.getSnapshot());
+        }
+        catch (RuntimeException e) {
             view.showError(e.getMessage());
         }
     }
@@ -63,7 +70,8 @@ public class Client {
         try {
             clock.openShift(consumerName);
             view.showShiftOpened(consumerName.trim(), clock.getSnapshot());
-        } catch (RuntimeException e) {
+        }
+        catch (RuntimeException e) {
             view.showError(e.getMessage());
         }
     }
@@ -77,7 +85,8 @@ public class Client {
         try {
             clock.closeShift(consumerName);
             view.showShiftClosed(consumerName.trim(), clock.getSnapshot());
-        } catch (RuntimeException e) {
+        }
+        catch (RuntimeException e) {
             view.showError(e.getMessage());
         }
     }
@@ -86,13 +95,15 @@ public class Client {
      * Registra un evento de despacho con la marca de tiempo oficial vigente.
      *
      * @param consumerName subsistema que origina el evento
-     * @param description descripción del evento operativo
+     * @param description  descripción del evento operativo
      */
     public void registerEvent(String consumerName, String description) {
         try {
             clock.recordEvent(consumerName, description);
-            view.showEventRecorded(consumerName.trim(), description.trim(), clock.getSnapshot());
-        } catch (RuntimeException e) {
+            view.showEventRecorded(consumerName.trim(), description.trim(),
+                    clock.getSnapshot());
+        }
+        catch (RuntimeException e) {
             view.showError(e.getMessage());
         }
     }
@@ -103,14 +114,16 @@ public class Client {
     public void showEventHistory() {
         try {
             view.showEventHistory(clock.getSnapshot());
-        } catch (RuntimeException e) {
+        }
+        catch (RuntimeException e) {
             view.showError(e.getMessage());
         }
     }
 
     private static String validateConsumer(String consumerName) {
         if (consumerName == null || consumerName.isBlank()) {
-            throw new IllegalArgumentException("El nombre del subsistema consumidor no puede estar vacío.");
+            throw new IllegalArgumentException(
+                    "El nombre del subsistema consumidor no puede estar vacío.");
         }
         return consumerName.trim();
     }

@@ -10,14 +10,14 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Implementación de vista por consola basada en {@link IOut} para presentar
- * la hora oficial compartida entre los subsistemas consumidores del centro de control.
+ * Implementación de vista por consola basada en {@link IOut} para presentar la
+ * hora oficial compartida entre los subsistemas consumidores del centro de
+ * control.
  */
 public class ConsoleClockView implements IClockView {
 
-    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
-    private static final String CONSUMER_YARD = "Patio de Buses";
-    private static final String CONSUMER_BOARD = "Tablero de Salidas";
+    private static final DateTimeFormatter TIME_FORMAT
+            = DateTimeFormatter.ofPattern("HH:mm");
 
     private final IOut out;
 
@@ -27,7 +27,8 @@ public class ConsoleClockView implements IClockView {
      * @param out abstracción de salida de consola
      */
     public ConsoleClockView(IOut out) {
-        this.out = Objects.requireNonNull(out, "La salida de consola no puede ser nula.");
+        this.out = Objects.requireNonNull(out,
+                "La salida de consola no puede ser nula.");
     }
 
     @Override
@@ -35,16 +36,21 @@ public class ConsoleClockView implements IClockView {
         String formattedTime = snapshot.officialTime().format(TIME_FORMAT);
         String shiftLabel = formatShiftState(snapshot.shiftState());
         out.showLine("");
-        out.showLine("=== CENTRO DE CONTROL DE TRANSPORTE PÚBLICO (SINGLETON) ===");
+        out.showLine("=== CENTRO DE CONTROL DE TRANSPORTE ===");
         out.showLine("Consulta iniciada por: " + activeConsumer);
-        out.showLine("  [Panel 1 - " + CONSUMER_YARD + "]   Hora oficial: " + formattedTime + " | Jornada: " + shiftLabel);
-        out.showLine("  [Panel 2 - " + CONSUMER_BOARD + "] Hora oficial: " + formattedTime + " | Jornada: " + shiftLabel);
-        out.showLine("Eventos registrados en la sesión: " + snapshot.events().size());
+        out.showLine("  [Panel 1 - " + ConsoleMenu.CONSUMER_YARD + "]   Hora oficial: "
+                + formattedTime + " | Jornada: " + shiftLabel);
+        out.showLine("  [Panel 2 - " + ConsoleMenu.CONSUMER_BOARD + "] Hora oficial: "
+                + formattedTime + " | Jornada: " + shiftLabel);
+        out.showLine("Eventos registrados en la sesión: "
+                + snapshot.events().size());
     }
 
     @Override
-    public void showMinutesAdvanced(String consumerName, int minutes, ClockSnapshot snapshot) {
-        showOperationResult("Reloj avanzado +" + minutes + " minutos", consumerName, snapshot);
+    public void showMinutesAdvanced(String consumerName, int minutes, 
+            ClockSnapshot snapshot) {
+        showOperationResult("Reloj avanzado +" + minutes + " minutos", 
+                consumerName, snapshot);
     }
 
     @Override
@@ -58,8 +64,10 @@ public class ConsoleClockView implements IClockView {
     }
 
     @Override
-    public void showEventRecorded(String consumerName, String description, ClockSnapshot snapshot) {
-        showOperationResult("Evento registrado: " + description.trim(), consumerName, snapshot);
+    public void showEventRecorded(String consumerName, String description, 
+            ClockSnapshot snapshot) {
+        showOperationResult("Evento registrado: " + description.trim(), 
+                consumerName, snapshot);
     }
 
     @Override
@@ -73,7 +81,8 @@ public class ConsoleClockView implements IClockView {
         }
         for (int i = 0; i < events.size(); i++) {
             DispatchEvent event = events.get(i);
-            out.showLine((i + 1) + ". [" + event.timestamp().format(TIME_FORMAT) + "] ("
+            out.showLine((i + 1) + ". [" 
+                    + event.timestamp().format(TIME_FORMAT) + "] ("
                     + event.subsystem() + ") " + event.description());
         }
     }
@@ -83,7 +92,8 @@ public class ConsoleClockView implements IClockView {
         out.showError(errorMessage);
     }
 
-    private void showOperationResult(String actionSummary, String consumerName, ClockSnapshot snapshot) {
+    private void showOperationResult(String actionSummary, String consumerName, 
+            ClockSnapshot snapshot) {
         out.showLine("");
         out.showLine("[OK] [" + consumerName + "] " + actionSummary);
         showStatus(snapshot, consumerName);

@@ -1,5 +1,6 @@
 package co.edu.udistrital.singleton.model;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -18,7 +19,18 @@ class OperationalClockTest {
     @BeforeEach
     void setUp() {
         clock = OperationalClock.getInstance();
-        clock.resetForTest();
+        clock.configure(new ClockConfig(
+                LocalTime.of(5, 0),
+                LocalTime.of(5, 0),
+                LocalTime.of(23, 0),
+                60_000L,
+                1
+        ));
+    }
+
+    @AfterEach
+    void tearDown() {
+        clock.stopAutoAdvance();
     }
 
     @Test
@@ -99,5 +111,60 @@ class OperationalClockTest {
 
         assertThrows(IllegalArgumentException.class, () -> clock.openShift(" "));
         assertThrows(IllegalArgumentException.class, () -> new DispatchConsumer(""));
+    }
+
+    @Test
+    void automaticTickClosesAndOpensShiftAtConfiguredHours() {
+        clock.configure(new ClockConfig(
+                LocalTime.of(22, 59),
+                LocalTime.of(5, 0),
+                LocalTime.of(23, 0),
+                60_000L,
+                1
+        ));
+        assertTrue(clock.isShiftOpen());
+
+        clock.advanceAutomaticTick();
+        assertEquals(LocalTime.of(23, 0), clock.getOfficialTime());
+        assertFalse(clock.isShiftOpen());
+        assertTrue(clock.getEvents().getLast().description().contains("Cierre automático"));
+
+        clock.configure(new ClockConfig(
+                LocalTime.of(4, 59),
+                LocalTime.of(5, 0),
+                LocalTime.of(23, 0),
+                60_000L,
+                1
+        ));
+        assertFalse(clock.isShiftOpen());
+
+        clock.advanceAutomaticTick();
+        assertEquals(LocalTime.of(5, 0), clock.getOfficialTime());
+        assertTrue(clock.isShiftOpen());
+        assertTrue(clock.getEvents().getLast().description().contains("Apertura automática"));
+    }
+
+    @Test
+    void backgroundThreadAdvancesClockAndStopsDeterministically() throws InterruptedException {
+        clock.configure(new ClockConfig(
+                LocalTime.of(4, 58),
+                LocalTime.of(5, 0),
+                LocalTime.of(23, 0),
+                15L,
+                1
+        ));
+
+        clock.startAutoAdvance();
+        assertTrue(clock.isAutoAdvanceRunning());
+
+        long deadline = System.currentTimeMillis() + 1_500L;
+        while (!clock.isShiftOpen() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(15L);
+        }
+
+        clock.stopAutoAdvance();
+        assertFalse(clock.isAutoAdvanceRunning());
+        assertTrue(clock.isShiftOpen());
+        assertFalse(clock.getOfficialTime().isBefore(LocalTime.of(5, 0)));
     }
 }

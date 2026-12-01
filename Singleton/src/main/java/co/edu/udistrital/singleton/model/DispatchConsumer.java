@@ -4,8 +4,9 @@ import java.time.LocalTime;
 import java.util.Objects;
 
 /**
- * Representa un subsistema consumidor del centro de control (por ejemplo, patio de buses,
- * tablero de salidas o registro de incidencias) que consulta y opera sobre el reloj compartido.
+ * Representa un subsistema consumidor del centro de control (por ejemplo, patio
+ * de buses, tablero de salidas o registro de incidencias) que consulta y opera
+ * sobre el reloj compartido.
  */
 public class DispatchConsumer {
 
@@ -25,14 +26,17 @@ public class DispatchConsumer {
      * Crea un consumidor inyectando la abstracción del reloj operativo.
      *
      * @param subsystemName nombre identificador del subsistema
-     * @param clock referencia al reloj operativo
+     * @param clock         referencia al reloj operativo
      */
     public DispatchConsumer(String subsystemName, IOperationalClock clock) {
         if (subsystemName == null || subsystemName.isBlank()) {
-            throw new IllegalArgumentException("El nombre del subsistema consumidor no puede estar vacío.");
+            throw new IllegalArgumentException(
+                    "El nombre del subsistema consumidor no puede estar vacío.");
         }
+
         this.subsystemName = subsystemName.trim();
-        this.clock = Objects.requireNonNull(clock, "El reloj operativo no puede ser nulo.");
+        this.clock = Objects.requireNonNull(clock,
+                "El reloj operativo no puede ser nulo.");
     }
 
     /**
