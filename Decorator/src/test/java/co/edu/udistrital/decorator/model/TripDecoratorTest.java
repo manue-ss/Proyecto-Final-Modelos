@@ -32,8 +32,8 @@ class TripDecoratorTest {
 
         assertEquals(BASE_FARE + TRANSFER_SURCHARGE + LUGGAGE_SURCHARGE, twoDecorators.getCost(), DELTA);
         assertTrue(twoDecorators.getDescription().contains("Pasaje urbano base (Ruta K86 Aeropuerto)"));
-        assertTrue(twoDecorators.getDescription().contains("Transbordo integrado"));
-        assertTrue(twoDecorators.getDescription().contains("Equipaje en ruta troncal/aeropuerto"));
+        assertTrue(twoDecorators.getDescription().contains(TripAddon.TRANSFER.getDisplayName()));
+        assertTrue(twoDecorators.getDescription().contains(TripAddon.LUGGAGE.getDisplayName()));
 
         UrbanTrip threeDecorators = new NightServiceDecorator(twoDecorators, NIGHT_SURCHARGE);
         assertEquals(
@@ -41,7 +41,7 @@ class TripDecoratorTest {
                 threeDecorators.getCost(),
                 DELTA
         );
-        assertTrue(threeDecorators.getDescription().contains("Servicio nocturno"));
+        assertTrue(threeDecorators.getDescription().contains(TripAddon.NIGHT_SERVICE.getDisplayName()));
     }
 
     @Test

@@ -1,8 +1,8 @@
 package co.edu.udistrital.decorator.model;
 
 /**
- * Componente base del patrón Decorator que representa un viaje en el sistema
- * de transporte urbano y expone el cálculo acumulado de su tarifa y detalle.
+ * Rol {@code Component} del patrón GoF Decorator: define el contrato común
+ * para el viaje base y sus decoradores de recargo en el transporte urbano.
  */
 public interface UrbanTrip {
 

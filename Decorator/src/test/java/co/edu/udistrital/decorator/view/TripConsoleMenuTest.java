@@ -35,8 +35,8 @@ class TripConsoleMenuTest {
         TripConsoleMenu menu = new TripConsoleMenu(client, in, out);
         menu.start();
 
-        assertTrue(client.getCurrentBreakdown().isPresent());
-        assertEquals(5200.0, client.getCurrentBreakdown().get().totalCost(), 0.001);
+        assertTrue(client.getCurrentSummary().isPresent());
+        assertEquals(5200.0, client.getCurrentSummary().get().totalCost(), 0.001);
         assertTrue(out.lines.stream().anyMatch(line -> line.contains("K86")));
         assertTrue(out.errors.isEmpty());
     }

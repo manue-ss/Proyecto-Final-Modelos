@@ -4,8 +4,11 @@ package co.edu.udistrital.decorator.model;
  * Adicionales configurables aplicables a un viaje urbano mediante decoradores.
  */
 public enum TripAddon {
+    /** Transbordo integrado entre rutas del sistema. */
     TRANSFER("Transbordo integrado"),
-    LUGGAGE("Equipaje en ruta troncal/aeropuerto"),
+    /** Transporte de equipaje en ruta troncal. */
+    LUGGAGE("Equipaje en ruta troncal"),
+    /** Recargo por operación en horario nocturno. */
     NIGHT_SERVICE("Servicio nocturno");
 
     private final String displayName;

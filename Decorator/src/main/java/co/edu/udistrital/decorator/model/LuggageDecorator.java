@@ -1,23 +1,26 @@
 package co.edu.udistrital.decorator.model;
 
 /**
- * Decorador concreto que agrega el recargo por equipaje en ruta troncal o
- * hacia el aeropuerto.
+ * Rol {@code ConcreteDecorator} del patrón GoF Decorator: agrega el recargo por
+ * equipaje en ruta troncal o hacia el aeropuerto.
  */
 public class LuggageDecorator extends TripDecorator {
 
-    private static final String ADDON_DESCRIPTION = "Equipaje en ruta troncal/aeropuerto";
     private final double surcharge;
 
     /**
      * Crea un decorador de equipaje sobre el viaje indicado.
      *
      * @param wrappedTrip viaje urbano a decorar
-     * @param surcharge monto del recargo por equipaje
+     * @param surcharge   monto del recargo por equipaje (finito y mayor o igual
+     *                    a cero)
+     * @throws IllegalArgumentException si {@code wrappedTrip} es nulo o
+     *                                  {@code surcharge} es negativo/inválido
      */
     public LuggageDecorator(UrbanTrip wrappedTrip, double surcharge) {
         super(wrappedTrip);
-        this.surcharge = validateSurcharge(surcharge, ADDON_DESCRIPTION);
+        this.surcharge = validateSurcharge(surcharge,
+                TripAddon.LUGGAGE.getDisplayName());
     }
 
     @Override
@@ -27,6 +30,7 @@ public class LuggageDecorator extends TripDecorator {
 
     @Override
     public String getDescription() {
-        return super.getDescription() + " + " + ADDON_DESCRIPTION;
+        return super.getDescription() + " + "
+                + TripAddon.LUGGAGE.getDisplayName();
     }
 }

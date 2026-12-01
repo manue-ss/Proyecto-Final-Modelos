@@ -1,107 +1,179 @@
 package co.edu.udistrital.decorator.view;
 
 import co.edu.udistrital.decorator.controller.Client;
-import co.edu.udistrital.decorator.model.TripAddon;
-import co.edu.udistrital.decorator.model.TripBreakdown;
+import co.edu.udistrital.decorator.controller.TripSummary;
 import co.edu.udistrital.io.view.IIn;
 import co.edu.udistrital.io.view.IOut;
+import java.util.Collections;
+import java.util.InputMismatchException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * Menú interactivo de consola que captura las entradas del usuario mediante
- * {@code CommonIO} y delega todas las operaciones en {@link Client}.
+ * {@code CommonIO} y despacha las opciones hacia {@link Client} mediante un
+ * mapa de acciones.
  */
 public class TripConsoleMenu {
-
-    private static final int OPTION_START_DEFAULT = 1;
-    private static final int OPTION_START_CUSTOM = 2;
-    private static final int OPTION_TOGGLE_TRANSFER = 3;
-    private static final int OPTION_TOGGLE_LUGGAGE = 4;
-    private static final int OPTION_TOGGLE_NIGHT = 5;
-    private static final int OPTION_CLEAR_ADDONS = 6;
-    private static final int OPTION_SHOW_RATES = 7;
-    private static final int OPTION_SHOW_BREAKDOWN = 8;
-    private static final int OPTION_EXIT = 0;
 
     private final Client client;
     private final IIn in;
     private final IOut out;
+    private final Map<Integer, MenuOption> options;
+    private boolean running;
 
     /**
-     * Construye el menú de consola conectando el controlador y los medios de I/O.
+     * Construye el menú de consola conectando el controlador y los medios de
+     * I/O.
      *
      * @param client controlador de casos de uso
-     * @param in abstracción de entrada
-     * @param out abstracción de salida
+     * @param in     abstracción de entrada
+     * @param out    abstracción de salida
+     *
+     * @throws NullPointerException si {@code client}, {@code in} o {@code out}
+     *                              es nulo
      */
     public TripConsoleMenu(Client client, IIn in, IOut out) {
-        this.client = Objects.requireNonNull(client, "El controlador no puede ser nulo.");
-        this.in = Objects.requireNonNull(in, "La entrada IIn no puede ser nula.");
-        this.out = Objects.requireNonNull(out, "La salida IOut no puede ser nula.");
+        this.client = Objects.requireNonNull(
+                client,
+                "El controlador no puede ser nulo."
+        );
+        this.in = Objects.requireNonNull(
+                in,
+                "La entrada IIn no puede ser nula."
+        );
+        this.out = Objects.requireNonNull(
+                out,
+                "La salida IOut no puede ser nula."
+        );
+        this.options = createOptions();
     }
 
     /**
      * Ejecuta el ciclo interactivo del menú hasta que el usuario decida salir.
      */
     public void start() {
-        boolean running = true;
-        out.showLine("=== Calculadora de Tarifa Urbana (Patrón Decorator) ===");
+        running = true;
+        out.showLine(
+                "=== Calculadora de Tarifa Urbana (Patrón Decorator) ==="
+        );
         client.showTariffRates();
+
         while (running) {
             printMenu();
             int option = readIntOption("Seleccione una opción: ");
-            switch (option) {
-                case OPTION_START_DEFAULT -> handleStartDefaultTrip();
-                case OPTION_START_CUSTOM -> handleStartCustomTrip();
-                case OPTION_TOGGLE_TRANSFER -> client.toggleAddon(TripAddon.TRANSFER);
-                case OPTION_TOGGLE_LUGGAGE -> client.toggleAddon(TripAddon.LUGGAGE);
-                case OPTION_TOGGLE_NIGHT -> client.toggleAddon(TripAddon.NIGHT_SERVICE);
-                case OPTION_CLEAR_ADDONS -> client.clearAddons();
-                case OPTION_SHOW_RATES -> client.showTariffRates();
-                case OPTION_SHOW_BREAKDOWN -> client.showCurrentBreakdown();
-                case OPTION_EXIT -> {
-                    out.showLine("Saliendo del sistema de cálculo tarifario.");
-                    running = false;
-                }
-                default -> out.showError("Opción inválida. Intente nuevamente.");
-            }
+            dispatchOption(option);
         }
+    }
+
+    private void dispatchOption(int option) {
+        MenuOption selected = options.get(option);
+        if (selected == null) {
+            out.showError("Opción inválida. Intente nuevamente.");
+            return;
+        }
+        selected.action().run();
+    }
+
+    private Map<Integer, MenuOption> createOptions() {
+        Map<Integer, MenuOption> map = new LinkedHashMap<>();
+
+        map.put(1, staticOption(
+                "Iniciar viaje con tarifa base por defecto",
+                this::handleStartDefaultTrip
+        ));
+        map.put(2, staticOption(
+                "Iniciar viaje con tarifa base personalizada",
+                this::handleStartCustomTrip
+        ));
+        map.put(3, toggleOption(
+                client.getTransferLabel(),
+                client::toggleTransfer
+        ));
+        map.put(4, toggleOption(
+                client.getLuggageLabel(),
+                client::toggleLuggage
+        ));
+        map.put(5, toggleOption(
+                client.getNightServiceLabel(),
+                client::toggleNightService
+        ));
+        map.put(6, staticOption(
+                "Limpiar todas las adiciones",
+                client::clearAddons
+        ));
+        map.put(7, staticOption(
+                "Consultar tarifas vigentes",
+                client::showTariffRates
+        ));
+        map.put(8, staticOption(
+                "Ver viaje actual",
+                client::showCurrentBreakdown
+        ));
+        map.put(0, staticOption(
+                "Salir",
+                this::handleExit
+        ));
+
+        return Collections.unmodifiableMap(map);
+    }
+
+    private MenuOption staticOption(String label, Runnable action) {
+        return new MenuOption(ignored -> label, action);
+    }
+
+    private MenuOption toggleOption(String addonLabel, Runnable action) {
+        return new MenuOption(
+                current -> toggleLabel(current, addonLabel),
+                action
+        );
     }
 
     private void printMenu() {
-        Optional<TripBreakdown> current = client.getCurrentBreakdown();
+        Optional<TripSummary> current = client.getCurrentSummary();
         out.showLine("");
         out.showLine("--- Menú de Trayecto Urbano ---");
-        out.showLine("1. Iniciar viaje con tarifa base por defecto");
-        out.showLine("2. Iniciar viaje con tarifa base personalizada");
-        out.showLine("3. [" + mark(current, TripAddon.TRANSFER) + "] Activar/desactivar Transbordo integrado");
-        out.showLine("4. [" + mark(current, TripAddon.LUGGAGE) + "] Activar/desactivar Equipaje en ruta troncal/aeropuerto");
-        out.showLine("5. [" + mark(current, TripAddon.NIGHT_SERVICE) + "] Activar/desactivar Servicio nocturno");
-        out.showLine("6. Limpiar todos los adicionales");
-        out.showLine("7. Consultar tarifas vigentes");
-        out.showLine("8. Ver desglose actual del viaje");
-        out.showLine("0. Salir");
+        for (Map.Entry<Integer, MenuOption> entry : options.entrySet()) {
+            String text = entry.getValue().label().apply(current);
+            out.showLine(entry.getKey() + ". " + text);
+        }
     }
 
-    private String mark(Optional<TripBreakdown> current, TripAddon addon) {
-        if (current.isPresent() && current.get().activeAddons().contains(addon)) {
-            return "X";
+    private String toggleLabel(Optional<TripSummary> current, String label) {
+        boolean active;
+        if (current.isPresent()) {
+            TripSummary summary = current.get();
+            active = summary.hasAddon(label);
+        } else {
+            active = false;
         }
-        return " ";
+
+        String mark = active ? "X" : " ";
+        return "[" + mark + "] Activar/desactivar " + label;
     }
 
     private void handleStartDefaultTrip() {
-        out.show("Ingrese el nombre o código de la ruta (ej. B12 Troncal): ");
-        String route = in.nextLine();
-        client.startDefaultTrip(route);
+        out.show(
+                "Ingrese el nombre o código de la ruta (ej. B12 Troncal): "
+        );
+        client.startDefaultTrip(in.nextLine());
     }
 
     private void handleStartCustomTrip() {
-        out.show("Ingrese el nombre o código de la ruta (ej. K86 Aeropuerto): ");
+        out.show(
+                "Ingrese el nombre o código de la ruta (ej. K86 Aeropuerto): "
+        );
         String route = in.nextLine();
         double fare = readDoubleValue("Ingrese la tarifa base del viaje: ");
         client.startTrip(route, fare);
+    }
+
+    private void handleExit() {
+        out.showLine("Saliendo del sistema de cálculo tarifario.");
+        running = false;
     }
 
     private int readIntOption(String prompt) {
@@ -109,7 +181,8 @@ public class TripConsoleMenu {
             out.show(prompt);
             try {
                 return in.nextInt();
-            } catch (RuntimeException ex) {
+            }
+            catch (InputMismatchException | NumberFormatException ex) {
                 out.showError("Entrada inválida: ingrese un número entero.");
             }
         }
@@ -120,9 +193,16 @@ public class TripConsoleMenu {
             out.show(prompt);
             try {
                 return in.nextDouble();
-            } catch (RuntimeException ex) {
+            }
+            catch (InputMismatchException | NumberFormatException ex) {
                 out.showError("Entrada inválida: ingrese un valor numérico.");
             }
         }
+    }
+
+    private record MenuOption(
+            Function<Optional<TripSummary>, String> label,
+            Runnable action) {
+
     }
 }

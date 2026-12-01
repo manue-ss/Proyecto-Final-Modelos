@@ -1,8 +1,8 @@
 package co.edu.udistrital.decorator;
 
 import co.edu.udistrital.decorator.controller.Client;
+import co.edu.udistrital.decorator.controller.ITripOutput;
 import co.edu.udistrital.decorator.model.FareConfig;
-import co.edu.udistrital.decorator.view.ITripOutput;
 import co.edu.udistrital.decorator.view.TripConsoleMenu;
 import co.edu.udistrital.decorator.view.TripConsoleView;
 import co.edu.udistrital.io.view.IIn;
@@ -22,10 +22,10 @@ public final class Main {
      * Compone la configuración, las abstracciones de I/O, el controlador y la
      * vista de consola para iniciar la aplicación.
      *
-     * @param args argumentos de línea de comandos (no utilizados)
+     * @param args argumentos de línea de comandos recibidos al iniciar
      */
     public static void main(String[] args) {
-        FareConfig fareConfig = FareConfigLoader.loadDefault();
+        FareConfig fareConfig = ConfigLoader.loadDefault();
         IOFactory ioFactory = new IOFactory();
         IIn in = ioFactory.consoleIn();
         IOut out = ioFactory.consoleOut();

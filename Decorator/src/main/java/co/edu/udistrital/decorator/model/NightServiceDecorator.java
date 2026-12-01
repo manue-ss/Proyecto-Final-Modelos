@@ -1,23 +1,26 @@
 package co.edu.udistrital.decorator.model;
 
 /**
- * Decorador concreto que agrega el recargo por servicio nocturno en rutas
- * urbanas.
+ * Rol {@code ConcreteDecorator} del patrón GoF Decorator: agrega el recargo por
+ * servicio nocturno en rutas urbanas.
  */
 public class NightServiceDecorator extends TripDecorator {
 
-    private static final String ADDON_DESCRIPTION = "Servicio nocturno";
     private final double surcharge;
 
     /**
      * Crea un decorador de servicio nocturno sobre el viaje indicado.
      *
      * @param wrappedTrip viaje urbano a decorar
-     * @param surcharge monto del recargo nocturno
+     * @param surcharge   monto del recargo nocturno (finito y mayor o igual a
+     *                    cero)
+     * @throws IllegalArgumentException si {@code wrappedTrip} es nulo o
+     *                                  {@code surcharge} es negativo/inválido
      */
     public NightServiceDecorator(UrbanTrip wrappedTrip, double surcharge) {
         super(wrappedTrip);
-        this.surcharge = validateSurcharge(surcharge, ADDON_DESCRIPTION);
+        this.surcharge = validateSurcharge(surcharge,
+                TripAddon.NIGHT_SERVICE.getDisplayName());
     }
 
     @Override
@@ -27,6 +30,7 @@ public class NightServiceDecorator extends TripDecorator {
 
     @Override
     public String getDescription() {
-        return super.getDescription() + " + " + ADDON_DESCRIPTION;
+        return super.getDescription() + " + "
+                + TripAddon.NIGHT_SERVICE.getDisplayName();
     }
 }

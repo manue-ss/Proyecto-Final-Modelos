@@ -1,10 +1,8 @@
 package co.edu.udistrital.decorator.controller;
 
-import co.edu.udistrital.decorator.FareConfigLoader;
+import co.edu.udistrital.decorator.ConfigLoader;
 import co.edu.udistrital.decorator.model.FareConfig;
 import co.edu.udistrital.decorator.model.TripAddon;
-import co.edu.udistrital.decorator.model.TripBreakdown;
-import co.edu.udistrital.decorator.view.ITripOutput;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,86 +30,95 @@ class ClientControllerTest {
 
     @Test
     void initialStateHasNoActiveTripAndReportsControlledErrorOnToggle() {
-        assertTrue(client.getCurrentBreakdown().isEmpty());
+        assertTrue(client.getCurrentSummary().isEmpty());
 
-        client.toggleAddon(TripAddon.TRANSFER);
+        client.toggleTransfer();
 
         assertEquals(1, output.errors.size());
-        assertTrue(output.breakdowns.isEmpty());
+        assertTrue(output.summaries.isEmpty());
     }
 
     @Test
     void startDefaultTripAndToggleAddonsUpdatesBreakdownLive() {
         client.startDefaultTrip("A10");
 
-        TripBreakdown initial = client.getCurrentBreakdown().orElseThrow();
+        TripSummary initial = client.getCurrentSummary().orElseThrow();
         assertEquals("A10", initial.routeName());
         assertEquals(3200.0, initial.totalCost(), DELTA);
-        assertTrue(initial.activeAddons().isEmpty());
+        assertTrue(initial.activeAddonNames().isEmpty());
 
-        client.toggleAddon(TripAddon.TRANSFER);
-        client.toggleAddon(TripAddon.LUGGAGE);
+        client.toggleTransfer();
+        client.toggleLuggage();
 
-        TripBreakdown withTwo = client.getCurrentBreakdown().orElseThrow();
+        TripSummary withTwo = client.getCurrentSummary().orElseThrow();
         assertEquals(5500.0, withTwo.totalCost(), DELTA);
-        assertEquals(2, withTwo.activeAddons().size());
+        assertEquals(2, withTwo.activeAddonNames().size());
+        assertTrue(withTwo.hasAddon(client.getTransferLabel()));
+        assertTrue(withTwo.hasAddon(client.getLuggageLabel()));
+        assertFalse(withTwo.hasAddon(client.getNightServiceLabel()));
 
-        client.toggleAddon(TripAddon.TRANSFER);
-        TripBreakdown afterDisable = client.getCurrentBreakdown().orElseThrow();
+        client.toggleTransfer();
+        TripSummary afterDisable = client.getCurrentSummary().orElseThrow();
         assertEquals(4700.0, afterDisable.totalCost(), DELTA);
-        assertEquals(List.of(TripAddon.LUGGAGE), afterDisable.activeAddons());
+        assertEquals(List.of(TripAddon.LUGGAGE.getDisplayName()), afterDisable.activeAddonNames());
 
         client.clearAddons();
-        TripBreakdown cleared = client.getCurrentBreakdown().orElseThrow();
+        TripSummary cleared = client.getCurrentSummary().orElseThrow();
         assertEquals(3200.0, cleared.totalCost(), DELTA);
-        assertTrue(cleared.activeAddons().isEmpty());
+        assertTrue(cleared.activeAddonNames().isEmpty());
     }
 
     @Test
     void invalidTripParametersReportControlledErrorWithoutCorruptingState() {
         client.startTrip("B12", 3000.0);
-        client.toggleAddon(TripAddon.NIGHT_SERVICE);
+        client.toggleNightService();
 
         client.startTrip("   ", 3000.0);
         client.startTrip("B12", -500.0);
-        client.toggleAddon(null);
 
-        assertEquals(3, output.errors.size());
-        TripBreakdown preserved = client.getCurrentBreakdown().orElseThrow();
+        assertEquals(2, output.errors.size());
+        TripSummary preserved = client.getCurrentSummary().orElseThrow();
         assertEquals(4200.0, preserved.totalCost(), DELTA);
     }
 
     @Test
     void showTariffRatesAndDefaultConfigLoaderWorkProperly() {
         client.showTariffRates();
-        assertEquals(1, output.configs.size());
-        assertEquals(config, output.configs.getFirst());
+        assertEquals(1, output.rates.size());
+        assertEquals(config.defaultBaseFare(), output.rates.getFirst().defaultBaseFare(), DELTA);
+        assertEquals(3, output.rates.getFirst().surcharges().size());
 
-        FareConfig loaded = FareConfigLoader.loadDefault();
+        FareConfig loaded = ConfigLoader.loadDefault();
         assertTrue(loaded.defaultBaseFare() >= 0.0);
         assertTrue(loaded.transferSurcharge() >= 0.0);
     }
 
+    @Test
+    void dtoValidationRejectsInvalidValues() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new TripSummary(" ", 100.0, List.of(), "desc", 100.0));
+        assertThrows(IllegalArgumentException.class,
+                () -> new TripSummary("R1", -1.0, List.of(), "desc", 100.0));
+        assertThrows(IllegalArgumentException.class,
+                () -> new FareRates(-1.0, List.of()));
+        assertThrows(IllegalArgumentException.class,
+                () -> new FareRates.AddonRate(" ", 100.0));
+    }
+
     private static final class InMemoryTripOutput implements ITripOutput {
 
-        private final List<FareConfig> configs = new ArrayList<>();
-        private final List<TripBreakdown> breakdowns = new ArrayList<>();
-        private final List<String> messages = new ArrayList<>();
+        private final List<FareRates> rates = new ArrayList<>();
+        private final List<TripSummary> summaries = new ArrayList<>();
         private final List<String> errors = new ArrayList<>();
 
         @Override
-        public void showFareConfig(FareConfig config) {
-            configs.add(config);
+        public void showFareRates(FareRates fareRates) {
+            rates.add(fareRates);
         }
 
         @Override
-        public void showTripBreakdown(TripBreakdown breakdown) {
-            breakdowns.add(breakdown);
-        }
-
-        @Override
-        public void showMessage(String message) {
-            messages.add(message);
+        public void showTripSummary(TripSummary summary) {
+            summaries.add(summary);
         }
 
         @Override
