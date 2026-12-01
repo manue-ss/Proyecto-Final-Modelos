@@ -1,11 +1,11 @@
 package co.edu.udistrital.bridge.controller;
 
-import co.edu.udistrital.bridge.model.AlertDispatchResult;
-import co.edu.udistrital.bridge.model.ArrivalAlert;
-import co.edu.udistrital.bridge.model.BroadcastChannel;
-import co.edu.udistrital.bridge.model.DelayAlert;
-import co.edu.udistrital.bridge.model.DetourAlert;
-import co.edu.udistrital.bridge.model.TravelerAlert;
+import co.edu.udistrital.bridge.model.alerts.AlertDispatchResult;
+import co.edu.udistrital.bridge.model.alerts.ArrivalAlert;
+import co.edu.udistrital.bridge.model.alerts.DelayAlert;
+import co.edu.udistrital.bridge.model.alerts.DetourAlert;
+import co.edu.udistrital.bridge.model.alerts.TravelerAlert;
+import co.edu.udistrital.bridge.model.channels.IBroadcastChannel;
 import co.edu.udistrital.bridge.view.IAlertOutput;
 import java.util.List;
 
@@ -16,39 +16,45 @@ import java.util.List;
 public class Client {
 
     private final IAlertOutput output;
-    private final List<BroadcastChannel> channels;
+    private final List<IBroadcastChannel> channels;
     private TravelerAlert activeAlert;
 
     /**
-     * Construye el controlador con sus abstracciones de salida y canales disponibles.
+     * Construye el controlador con sus abstracciones de salida y canales
+     * disponibles.
      *
-     * @param output abstracción de salida hacia la vista
+     * @param output   abstracción de salida hacia la vista
      * @param channels lista de canales de difusión disponibles
      */
-    public Client(IAlertOutput output, List<BroadcastChannel> channels) {
+    public Client(IAlertOutput output, List<IBroadcastChannel> channels) {
         if (output == null) {
-            throw new IllegalArgumentException("La salida de presentación no puede ser nula.");
+            throw new IllegalArgumentException(
+                    "La salida de presentación no puede ser nula.");
         }
         if (channels == null || channels.isEmpty()) {
-            throw new IllegalArgumentException("Debe existir al menos un canal de difusión.");
+            throw new IllegalArgumentException(
+                    "Debe existir al menos un canal de difusión.");
         }
-        for (BroadcastChannel channel : channels) {
+        for (IBroadcastChannel channel : channels) {
             if (channel == null) {
-                throw new IllegalArgumentException("Ningún canal registrado puede ser nulo.");
+                throw new IllegalArgumentException(
+                        "Ningún canal registrado puede ser nulo.");
             }
         }
+
         this.output = output;
         this.channels = List.copyOf(channels);
     }
 
     /**
-     * Retorna los nombres de los canales de difusión disponibles en el orden registrado.
+     * Retorna los nombres de los canales de difusión disponibles en el orden
+     * registrado.
      *
      * @return lista inmutable de nombres de canales
      */
     public List<String> getAvailableChannelNames() {
         return channels.stream()
-                .map(BroadcastChannel::getChannelName)
+                .map(IBroadcastChannel::getChannelName)
                 .toList();
     }
 
@@ -65,14 +71,16 @@ public class Client {
      * Crea y emite una alerta de demora por el canal seleccionado.
      *
      * @param channelIndex índice base cero del canal seleccionado
-     * @param routeCode código de la ruta afectada
-     * @param message motivo de la demora
+     * @param routeCode    código de la ruta afectada
+     * @param message      motivo de la demora
      * @param delayMinutes minutos estimados de retraso
      */
-    public void dispatchDelayAlert(int channelIndex, String routeCode, String message, int delayMinutes) {
+    public void dispatchDelayAlert(int channelIndex, String routeCode,
+            String message, int delayMinutes) {
         execute(() -> {
-            BroadcastChannel channel = resolveChannel(channelIndex);
-            TravelerAlert alert = new DelayAlert(channel, routeCode, message, delayMinutes);
+            IBroadcastChannel channel = resolveChannel(channelIndex);
+            TravelerAlert alert = new DelayAlert(channel, routeCode, message,
+                    delayMinutes);
             dispatchAndStore(alert);
         });
     }
@@ -80,15 +88,17 @@ public class Client {
     /**
      * Crea y emite un aviso de desvío por el canal seleccionado.
      *
-     * @param channelIndex índice base cero del canal seleccionado
-     * @param routeCode código de la ruta afectada
-     * @param message descripción del desvío
+     * @param channelIndex      índice base cero del canal seleccionado
+     * @param routeCode         código de la ruta afectada
+     * @param message           descripción del desvío
      * @param alternateCorridor corredor alterno habilitado
      */
-    public void dispatchDetourAlert(int channelIndex, String routeCode, String message, String alternateCorridor) {
+    public void dispatchDetourAlert(int channelIndex, String routeCode,
+            String message, String alternateCorridor) {
         execute(() -> {
-            BroadcastChannel channel = resolveChannel(channelIndex);
-            TravelerAlert alert = new DetourAlert(channel, routeCode, message, alternateCorridor);
+            IBroadcastChannel channel = resolveChannel(channelIndex);
+            TravelerAlert alert = new DetourAlert(channel, routeCode,
+                    message, alternateCorridor);
             dispatchAndStore(alert);
         });
     }
@@ -97,10 +107,10 @@ public class Client {
      * Crea y emite una alerta de próxima llegada por el canal seleccionado.
      *
      * @param channelIndex índice base cero del canal seleccionado
-     * @param routeCode código de la ruta que arriba
-     * @param message mensaje informativo de llegada
-     * @param etaMinutes tiempo estimado de llegada en minutos
-     * @param platform plataforma o andén de abordaje
+     * @param routeCode    código de la ruta que arriba
+     * @param message      mensaje informativo de llegada
+     * @param etaMinutes   tiempo estimado de llegada en minutos
+     * @param platform     plataforma o andén de abordaje
      */
     public void dispatchArrivalAlert(
             int channelIndex,
@@ -110,8 +120,9 @@ public class Client {
             String platform
     ) {
         execute(() -> {
-            BroadcastChannel channel = resolveChannel(channelIndex);
-            TravelerAlert alert = new ArrivalAlert(channel, routeCode, message, etaMinutes, platform);
+            IBroadcastChannel channel = resolveChannel(channelIndex);
+            TravelerAlert alert = new ArrivalAlert(channel, routeCode, message,
+                    etaMinutes, platform);
             dispatchAndStore(alert);
         });
     }
@@ -124,17 +135,27 @@ public class Client {
     public void switchChannelAndRedispatch(int channelIndex) {
         execute(() -> {
             if (activeAlert == null) {
-                throw new IllegalStateException("No hay ninguna alerta activa para reenviar.");
+                throw new IllegalStateException(
+                        "No hay ninguna alerta activa para reenviar.");
             }
-            BroadcastChannel newChannel = resolveChannel(channelIndex);
+
+            IBroadcastChannel previousChannel = activeAlert.getChannel();
+            IBroadcastChannel newChannel = resolveChannel(channelIndex);
             activeAlert.setChannel(newChannel);
-            dispatchAndStore(activeAlert);
+            try {
+                dispatchAndStore(activeAlert);
+            }
+            catch (RuntimeException ex) {
+                activeAlert.setChannel(previousChannel);
+                throw ex;
+            }
         });
     }
 
-    private BroadcastChannel resolveChannel(int channelIndex) {
+    private IBroadcastChannel resolveChannel(int channelIndex) {
         if (channelIndex < 0 || channelIndex >= channels.size()) {
-            throw new IllegalArgumentException("El canal seleccionado no es válido.");
+            throw new IllegalArgumentException(
+                    "El canal seleccionado no es válido.");
         }
         return channels.get(channelIndex);
     }
@@ -153,7 +174,8 @@ public class Client {
     private void execute(Runnable action) {
         try {
             action.run();
-        } catch (IllegalArgumentException | IllegalStateException ex) {
+        }
+        catch (IllegalArgumentException | IllegalStateException ex) {
             output.displayError(ex.getMessage());
         }
     }

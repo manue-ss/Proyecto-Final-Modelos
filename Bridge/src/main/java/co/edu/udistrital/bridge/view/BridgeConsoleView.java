@@ -22,15 +22,17 @@ public class BridgeConsoleView {
     private final IOut out;
 
     /**
-     * Construye la vista de consola con el controlador y las abstracciones de I/O.
+     * Construye la vista de consola con el controlador y las abstracciones de
+     * I/O.
      *
      * @param client controlador de casos de uso
-     * @param in abstracción de entrada
-     * @param out abstracción de salida
+     * @param in     abstracción de entrada
+     * @param out    abstracción de salida
      */
     public BridgeConsoleView(Client client, IIn in, IOut out) {
         if (client == null || in == null || out == null) {
-            throw new IllegalArgumentException("El controlador y las abstracciones de E/S son obligatorios.");
+            throw new IllegalArgumentException(
+                    "El controlador y las abstracciones de E/S son obligatorios.");
         }
         this.client = client;
         this.in = in;
@@ -49,15 +51,20 @@ public class BridgeConsoleView {
                 continue;
             }
             switch (option) {
-                case OPTION_DELAY -> handleDelayAlert();
-                case OPTION_DETOUR -> handleDetourAlert();
-                case OPTION_ARRIVAL -> handleArrivalAlert();
-                case OPTION_SWITCH_CHANNEL -> handleSwitchChannel();
+                case OPTION_DELAY ->
+                    handleDelayAlert();
+                case OPTION_DETOUR ->
+                    handleDetourAlert();
+                case OPTION_ARRIVAL ->
+                    handleArrivalAlert();
+                case OPTION_SWITCH_CHANNEL ->
+                    handleSwitchChannel();
                 case OPTION_EXIT -> {
                     out.showLine("Finalizando centro de información al viajero.");
                     running = false;
                 }
-                default -> out.showError("Opción no reconocida.");
+                default ->
+                    out.showError("Opción no reconocida.");
             }
         }
         in.close();
@@ -66,11 +73,11 @@ public class BridgeConsoleView {
     private void printMenu() {
         out.showLine("");
         out.showLine("=== Centro de Información al Viajero (Patrón Bridge) ===");
-        out.showLine("1. Emitir Alerta de Demora");
-        out.showLine("2. Emitir Aviso de Desvío");
-        out.showLine("3. Emitir Próxima Llegada");
-        out.showLine("4. Cambiar canal de la última alerta y reemitir");
-        out.showLine("0. Salir");
+        out.showLine(OPTION_DELAY + ". Emitir Alerta de Demora");
+        out.showLine(OPTION_DETOUR + ". Emitir Aviso de Desvío");
+        out.showLine(OPTION_ARRIVAL + ". Emitir Próxima Llegada");
+        out.showLine(OPTION_SWITCH_CHANNEL + ". Cambiar canal de la última alerta y reemitir");
+        out.showLine(OPTION_EXIT + ". Salir");
     }
 
     private void handleDelayAlert() {
@@ -114,10 +121,6 @@ public class BridgeConsoleView {
     }
 
     private void handleSwitchChannel() {
-        if (!client.hasActiveAlert()) {
-            out.showError("Primero debe emitir una alerta antes de cambiar su canal.");
-            return;
-        }
         Integer channelIndex = selectChannelIndex();
         if (channelIndex == null) {
             return;
@@ -147,7 +150,8 @@ public class BridgeConsoleView {
         out.show(prompt);
         try {
             return in.nextInt();
-        } catch (IllegalArgumentException ex) {
+        }
+        catch (IllegalArgumentException ex) {
             out.showError(ex.getMessage());
             return null;
         }

@@ -4,10 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import co.edu.udistrital.bridge.model.AudioChannel;
-import co.edu.udistrital.bridge.model.BroadcastChannel;
-import co.edu.udistrital.bridge.model.LedDisplayChannel;
-import co.edu.udistrital.bridge.model.MobilePushChannel;
+import co.edu.udistrital.bridge.model.channels.Audio;
+import co.edu.udistrital.bridge.model.channels.IBroadcastChannel;
+import co.edu.udistrital.bridge.model.channels.LedDisplay;
+import co.edu.udistrital.bridge.model.channels.MobilePush;
 import co.edu.udistrital.bridge.view.IAlertOutput;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,10 +22,9 @@ class ClientControllerTest {
     @BeforeEach
     void setUp() {
         outputDouble = new RecordingAlertOutput();
-        List<BroadcastChannel> channels = List.of(
-                new LedDisplayChannel(),
-                new AudioChannel(),
-                new MobilePushChannel()
+        List<IBroadcastChannel> channels = List.of(new LedDisplay(),
+                new Audio(),
+                new MobilePush()
         );
         client = new Client(outputDouble, channels);
     }
@@ -37,16 +36,16 @@ class ClientControllerTest {
 
         client.dispatchDelayAlert(0, "B10", "Tráfico denso", 12);
         assertTrue(client.hasActiveAlert());
-        assertEquals("Pantalla LED de Estación", outputDouble.lastChannel);
+        assertEquals("LedDisplay", outputDouble.lastChannel);
         assertTrue(outputDouble.lastOutput.startsWith("[LED]"));
 
         client.switchChannelAndRedispatch(2);
-        assertEquals("Notificación Push Móvil", outputDouble.lastChannel);
+        assertEquals("MobilePush", outputDouble.lastChannel);
         assertTrue(outputDouble.lastOutput.startsWith("[PUSH]"));
 
         client.dispatchDetourAlert(1, "E32", "Desvío programado", "Calle 26");
         assertEquals("Aviso de Desvío", outputDouble.lastAlertType);
-        assertEquals("Terminal de Audio", outputDouble.lastChannel);
+        assertEquals("Audio", outputDouble.lastChannel);
 
         client.dispatchArrivalAlert(0, "G45", "Próximo servicio", 4, "Vagón 1");
         assertEquals("Próxima Llegada", outputDouble.lastAlertType);

@@ -1,26 +1,30 @@
-package co.edu.udistrital.bridge.model;
+package co.edu.udistrital.bridge.model.alerts;
+
+import co.edu.udistrital.bridge.model.channels.IBroadcastChannel;
 
 /**
  * Abstracción refinada para informar demoras operativas en una ruta.
  */
 public class DelayAlert extends TravelerAlert {
 
-    private static final String ALERT_TYPE = "Alerta de Demora";
     private final int delayMinutes;
 
     /**
      * Crea una alerta de demora para una ruta y canal específicos.
      *
-     * @param channel canal de difusión
-     * @param routeCode código de la ruta afectada
-     * @param message motivo o descripción de la demora
+     * @param channel      canal de difusión
+     * @param routeCode    código de la ruta afectada
+     * @param message      motivo o descripción de la demora
      * @param delayMinutes minutos estimados de retraso (debe ser mayor a cero)
      */
-    public DelayAlert(BroadcastChannel channel, String routeCode, String message, int delayMinutes) {
-        super(channel, routeCode, message);
+    public DelayAlert(IBroadcastChannel channel, String routeCode,
+            String message, int delayMinutes) {
         if (delayMinutes <= 0) {
-            throw new IllegalArgumentException("Los minutos de demora deben ser mayores a cero.");
+            throw new IllegalArgumentException(
+                    "Los minutos de demora deben ser mayores a cero.");
         }
+        
+        super(channel, routeCode, message);
         this.delayMinutes = delayMinutes;
     }
 
@@ -35,7 +39,7 @@ public class DelayAlert extends TravelerAlert {
 
     @Override
     protected String getAlertType() {
-        return ALERT_TYPE;
+        return "Alerta de Demora";
     }
 
     @Override

@@ -1,10 +1,8 @@
 package co.edu.udistrital.bridge;
 
 import co.edu.udistrital.bridge.controller.Client;
-import co.edu.udistrital.bridge.model.AudioChannel;
-import co.edu.udistrital.bridge.model.BroadcastChannel;
-import co.edu.udistrital.bridge.model.LedDisplayChannel;
-import co.edu.udistrital.bridge.model.MobilePushChannel;
+import co.edu.udistrital.bridge.model.channels.Audio;
+import co.edu.udistrital.bridge.model.channels.MobilePush;
 import co.edu.udistrital.bridge.view.AlertConsolePresenter;
 import co.edu.udistrital.bridge.view.BridgeConsoleView;
 import co.edu.udistrital.bridge.view.IAlertOutput;
@@ -12,6 +10,8 @@ import co.edu.udistrital.io.view.IIn;
 import co.edu.udistrital.io.view.IOFactory;
 import co.edu.udistrital.io.view.IOut;
 import java.util.List;
+import co.edu.udistrital.bridge.model.channels.IBroadcastChannel;
+import co.edu.udistrital.bridge.model.channels.LedDisplay;
 
 /**
  * Raíz de composición y punto de entrada único del módulo Bridge.
@@ -29,10 +29,9 @@ public class Main {
         IOut out = ioFactory.consoleOut();
 
         IAlertOutput presenter = new AlertConsolePresenter(out);
-        List<BroadcastChannel> channels = List.of(
-                new LedDisplayChannel(),
-                new AudioChannel(),
-                new MobilePushChannel()
+        List<IBroadcastChannel> channels = List.of(new LedDisplay(),
+                new Audio(),
+                new MobilePush()
         );
 
         Client client = new Client(presenter, channels);

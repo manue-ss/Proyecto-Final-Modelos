@@ -1,5 +1,14 @@
 package co.edu.udistrital.bridge.model;
 
+import co.edu.udistrital.bridge.model.alerts.AlertDispatchResult;
+import co.edu.udistrital.bridge.model.alerts.DelayAlert;
+import co.edu.udistrital.bridge.model.alerts.TravelerAlert;
+import co.edu.udistrital.bridge.model.alerts.DetourAlert;
+import co.edu.udistrital.bridge.model.alerts.ArrivalAlert;
+import co.edu.udistrital.bridge.model.channels.IBroadcastChannel;
+import co.edu.udistrital.bridge.model.channels.LedDisplay;
+import co.edu.udistrital.bridge.model.channels.MobilePush;
+import co.edu.udistrital.bridge.model.channels.Audio;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,13 +20,12 @@ class BridgeModelTest {
 
     @Test
     void fullAlertByChannelMatrixDispatchesEveryCombination() {
-        List<BroadcastChannel> channels = List.of(
-                new LedDisplayChannel(),
-                new AudioChannel(),
-                new MobilePushChannel()
+        List<IBroadcastChannel> channels = List.of(new LedDisplay(),
+                new Audio(),
+                new MobilePush()
         );
 
-        for (BroadcastChannel channel : channels) {
+        for (IBroadcastChannel channel : channels) {
             DelayAlert delay = new DelayAlert(channel, "B12", "Congestión en troncal", 15);
             AlertDispatchResult delayResult = delay.send();
             assertEquals("Alerta de Demora", delayResult.alertType());
@@ -44,23 +52,23 @@ class BridgeModelTest {
 
     @Test
     void dynamicChannelSwitchChangesOutputAtRuntime() {
-        BroadcastChannel initialChannel = new LedDisplayChannel();
-        BroadcastChannel newChannel = new AudioChannel();
+        IBroadcastChannel initialChannel = new LedDisplay();
+        IBroadcastChannel newChannel = new Audio();
         TravelerAlert alert = new DelayAlert(initialChannel, "K23", "Falla semafórica", 10);
 
         AlertDispatchResult firstResult = alert.send();
-        assertEquals("Pantalla LED de Estación", firstResult.channelName());
+        assertEquals("LedDisplay", firstResult.channelName());
         assertTrue(firstResult.formattedOutput().startsWith("[LED]"));
 
         alert.setChannel(newChannel);
         AlertDispatchResult secondResult = alert.send();
-        assertEquals("Terminal de Audio", secondResult.channelName());
+        assertEquals("Audio", secondResult.channelName());
         assertTrue(secondResult.formattedOutput().startsWith("[AUDIO]"));
     }
 
     @Test
     void supportsNewChannelWithoutModifyingAlertsOcp() {
-        BroadcastChannel stubChannel = new BroadcastChannel() {
+        IBroadcastChannel stubChannel = new IBroadcastChannel() {
             @Override
             public String getChannelName() {
                 return "Panel Braille Stub";
@@ -81,7 +89,7 @@ class BridgeModelTest {
 
     @Test
     void rejectsNullChannelAndEmptyTexts() {
-        BroadcastChannel led = new LedDisplayChannel();
+        IBroadcastChannel led = new LedDisplay();
 
         assertThrows(IllegalArgumentException.class,
                 () -> new DelayAlert(null, "B12", "Demora", 5));

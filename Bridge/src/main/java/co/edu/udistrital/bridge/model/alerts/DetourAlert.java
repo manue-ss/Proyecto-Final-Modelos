@@ -1,22 +1,24 @@
-package co.edu.udistrital.bridge.model;
+package co.edu.udistrital.bridge.model.alerts;
+
+import co.edu.udistrital.bridge.model.channels.IBroadcastChannel;
 
 /**
  * Abstracción refinada para informar desvíos temporales de recorrido.
  */
 public class DetourAlert extends TravelerAlert {
 
-    private static final String ALERT_TYPE = "Aviso de Desvío";
     private final String alternateCorridor;
 
     /**
      * Crea un aviso de desvío para una ruta y canal específicos.
      *
-     * @param channel canal de difusión
-     * @param routeCode código de la ruta afectada
-     * @param message descripción del desvío
+     * @param channel           canal de difusión
+     * @param routeCode         código de la ruta afectada
+     * @param message           descripción del desvío
      * @param alternateCorridor corredor vial alterno habilitado
      */
-    public DetourAlert(BroadcastChannel channel, String routeCode, String message, String alternateCorridor) {
+    public DetourAlert(IBroadcastChannel channel, String routeCode,
+            String message, String alternateCorridor) {
         super(channel, routeCode, message);
         this.alternateCorridor = requireNonBlank(
                 alternateCorridor,
@@ -35,7 +37,7 @@ public class DetourAlert extends TravelerAlert {
 
     @Override
     protected String getAlertType() {
-        return ALERT_TYPE;
+        return "Aviso de Desvío";
     }
 
     @Override

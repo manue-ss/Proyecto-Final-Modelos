@@ -1,4 +1,6 @@
-package co.edu.udistrital.bridge.model;
+package co.edu.udistrital.bridge.model.alerts;
+
+import co.edu.udistrital.bridge.model.channels.IBroadcastChannel;
 
 /**
  * Abstracción del patrón Bridge que representa una alerta al viajero
@@ -6,22 +8,25 @@ package co.edu.udistrital.bridge.model;
  */
 public abstract class TravelerAlert {
 
-    protected BroadcastChannel channel;
+    protected IBroadcastChannel channel;
     protected final String routeCode;
     protected final String message;
 
     /**
      * Construye una alerta al viajero asociada a un canal de difusión inicial.
      *
-     * @param channel canal de difusión encargado de transmitir la alerta
+     * @param channel   canal de difusión encargado de transmitir la alerta
      * @param routeCode código de la ruta afectada
-     * @param message mensaje principal de la alerta
+     * @param message   mensaje principal de la alerta
      */
-    protected TravelerAlert(BroadcastChannel channel, String routeCode, String message) {
+    protected TravelerAlert(IBroadcastChannel channel, String routeCode,
+            String message) {
         validateChannel(channel);
         this.channel = channel;
-        this.routeCode = requireNonBlank(routeCode, "El código de ruta no puede estar vacío.");
-        this.message = requireNonBlank(message, "El mensaje de la alerta no puede estar vacío.");
+        this.routeCode = requireNonBlank(routeCode,
+                "El código de ruta no puede estar vacío.");
+        this.message = requireNonBlank(message,
+                "El mensaje de la alerta no puede estar vacío.");
     }
 
     /**
@@ -29,7 +34,7 @@ public abstract class TravelerAlert {
      *
      * @param channel nuevo canal de difusión
      */
-    public void setChannel(BroadcastChannel channel) {
+    public void setChannel(IBroadcastChannel channel) {
         validateChannel(channel);
         this.channel = channel;
     }
@@ -39,7 +44,7 @@ public abstract class TravelerAlert {
      *
      * @return canal de difusión actual
      */
-    public BroadcastChannel getChannel() {
+    public IBroadcastChannel getChannel() {
         return channel;
     }
 
@@ -69,8 +74,10 @@ public abstract class TravelerAlert {
     public AlertDispatchResult send() {
         String alertType = getAlertType();
         String detailMessage = buildDetailMessage();
-        String formattedOutput = channel.transmit(alertType, routeCode, detailMessage);
-        return new AlertDispatchResult(alertType, channel.getChannelName(), routeCode, formattedOutput);
+        String formattedOutput = channel.transmit(alertType, routeCode,
+                detailMessage);
+        return new AlertDispatchResult(alertType, channel.getChannelName(),
+                routeCode, formattedOutput);
     }
 
     /**
@@ -90,8 +97,9 @@ public abstract class TravelerAlert {
     /**
      * Valida que una cadena no sea nula ni esté en blanco.
      *
-     * @param value texto a validar
+     * @param value        texto a validar
      * @param errorMessage mensaje de error si es inválido
+     *
      * @return texto recortado
      */
     protected static String requireNonBlank(String value, String errorMessage) {
@@ -101,9 +109,10 @@ public abstract class TravelerAlert {
         return value.trim();
     }
 
-    private static void validateChannel(BroadcastChannel channel) {
+    private static void validateChannel(IBroadcastChannel channel) {
         if (channel == null) {
-            throw new IllegalArgumentException("El canal de difusión no puede ser nulo.");
+            throw new IllegalArgumentException(
+                    "El canal de difusión no puede ser nulo.");
         }
     }
 }
