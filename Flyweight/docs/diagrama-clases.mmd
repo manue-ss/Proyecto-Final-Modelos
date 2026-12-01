@@ -1,0 +1,202 @@
+classDiagram
+    direction TB
+
+    class Main {
+        +main(args: String[]) void$
+    }
+
+    class Client {
+        -fleetMap: IFleetMap
+        -view: IFleetMapView
+        +registerStopWithType(unitCode: String, x: double, y: double, typeKey: String, category: String, iconName: String, lineColor: String, standardCapacity: int) void
+        +registerStopWithExistingType(unitCode: String, x: double, y: double, typeKey: String) void
+        +registerBatchStops(typeKey: String, category: String, iconName: String, lineColor: String, standardCapacity: int, unitPrefix: String, count: int, startX: double, startY: double, stepX: double, stepY: double) void
+        +updateStopPosition(unitCode: String, newX: double, newY: double) void
+        +showAllStops() void
+        +showUniqueTypes() void
+        +showMemoryReport() void
+    }
+
+    class IFleetMap {
+        <<Interface>>
+        +addStop(unitCode: String, x: double, y: double, typeKey: String, category: String, iconName: String, lineColor: String, standardCapacity: int) IMapStop
+        +addStopWithExistingType(unitCode: String, x: double, y: double, typeKey: String) IMapStop
+        +updateStopPosition(unitCode: String, newX: double, newY: double) void
+        +getStops() List~IMapStop~
+        +getUniqueTypes() List~IStopType~
+        +getMemoryStats() MemoryStats
+    }
+
+    class IStopTypeFactory {
+        <<Interface>>
+        +getStopType(key: String, category: String, iconName: String, lineColor: String, standardCapacity: int) IStopType
+        +getRegisteredType(key: String) IStopType
+        +containsType(key: String) boolean
+        +getUniqueTypeCount() int
+        +getRegisteredTypes() List~IStopType~
+    }
+
+    class IMapStop {
+        <<Interface, sealed>>
+        +distanceTo(targetX: double, targetY: double) double
+    }
+
+    class IStopType {
+        <<Interface, sealed>>
+        +exceedsCapacity(passengerCount: int) boolean
+    }
+
+    class IFleetMapView {
+        <<Interface>>
+        +showStopRegistered(stop: IMapStop, stats: MemoryStats) void
+        +showBatchRegistered(createdCount: int, typeKey: String, stats: MemoryStats) void
+        +showPositionUpdated(unitCode: String, newX: double, newY: double) void
+        +showStopsList(stops: List~IMapStop~) void
+        +showUniqueTypes(types: List~IStopType~) void
+        +showMemoryStats(stats: MemoryStats) void
+        +showError(errorMessage: String) void
+    }
+
+    class IIn {
+        <<Interface, co.edu.udistrital.io.view>>
+    }
+
+    class IOut {
+        <<Interface, co.edu.udistrital.io.view>>
+    }
+
+    class ConsoleMenu {
+        -client: Client
+        -in: IIn
+        -out: IOut
+        -options: SequencedMap~Integer, MenuOption~
+        +start() void
+        -buildOptions() SequencedMap~Integer, MenuOption~
+        -registerOption(map: SequencedMap~Integer, MenuOption~, key: int, option: MenuOption) void
+        -dispatchOption(option: int) boolean
+        -printMenu() void
+        -handleRegisterWithType() void
+        -handleRegisterExistingType() void
+        -handleRegisterBatch() void
+        -handleUpdatePosition() void
+        -readText(prompt: String) String
+        -readInt(prompt: String) Integer
+        -readDouble(prompt: String) Double
+    }
+
+    class MenuOption {
+        <<record>>
+        -label: String
+        -action: BooleanSupplier
+        -of(label: String, action: Runnable) MenuOption$
+    }
+
+    class ConsoleFleetMapView {
+        -out: IOut
+        +showStopRegistered(stop: IMapStop, stats: MemoryStats) void
+        +showBatchRegistered(createdCount: int, typeKey: String, stats: MemoryStats) void
+        +showPositionUpdated(unitCode: String, newX: double, newY: double) void
+        +showStopsList(stops: List~IMapStop~) void
+        +showUniqueTypes(types: List~IStopType~) void
+        +showMemoryStats(stats: MemoryStats) void
+        +showError(errorMessage: String) void
+    }
+
+    class MemoryStats {
+        <<record>>
+        -totalStops: int
+        -uniqueTypes: int
+        -reusedReferences: int
+        -reductionPercentage: double
+    }
+
+    class ModelValidator {
+        ~requireNonBlank(value: String, fieldName: String) String$
+        ~requirePositive(value: int, fieldName: String) int$
+        ~requireFinite(value: double, fieldName: String) double$
+    }
+
+    class FleetMap {
+        -PERCENTAGE_SCALE: double$
+        -typeFactory: IStopTypeFactory
+        -stopsByUnitCode: Map~String, MapStop~
+        -orderedStops: List~IMapStop~
+        -unmodifiableStops: List~IMapStop~
+        +addStop(unitCode: String, x: double, y: double, typeKey: String, category: String, iconName: String, lineColor: String, standardCapacity: int) IMapStop
+        +addStopWithExistingType(unitCode: String, x: double, y: double, typeKey: String) IMapStop
+        +updateStopPosition(unitCode: String, newX: double, newY: double) void
+        +getStops() List~IMapStop~
+        +getUniqueTypes() List~IStopType~
+        +getMemoryStats() MemoryStats
+        -registerStop(normalizedCode: String, x: double, y: double, sharedType: IStopType) IMapStop
+        -normalizeUnitCode(unitCode: String) String
+        -ensureUnitCodeAvailable(normalizedCode: String) void
+    }
+
+    class StopTypeFactory {
+        -cache: Map~String, IStopType~
+        +getStopType(key: String, category: String, iconName: String, lineColor: String, standardCapacity: int) IStopType
+        +getRegisteredType(key: String) IStopType
+        +containsType(key: String) boolean
+        +getUniqueTypeCount() int
+        +getRegisteredTypes() List~IStopType~
+        -normalizeKey(key: String) String
+    }
+
+    class MapStop {
+        -unitCode: String
+        -x: double
+        -y: double
+        -stopType: IStopType
+        ~updatePosition(newX: double, newY: double) void
+        +distanceTo(targetX: double, targetY: double) double
+    }
+
+    class StopType {
+        -typeKey: String
+        -category: String
+        -iconName: String
+        -lineColor: String
+        -standardCapacity: int
+        +exceedsCapacity(passengerCount: int) boolean
+    }
+
+    Main ..> StopTypeFactory
+    Main ..> FleetMap
+    Main ..> ConsoleFleetMapView
+    Main ..> Client
+    Main ..> ConsoleMenu
+
+    ConsoleMenu "1" *-- "*" MenuOption
+    ConsoleMenu --> Client
+    ConsoleMenu --> IIn
+    ConsoleMenu --> IOut
+
+    Client o-- IFleetMap
+    Client o-- IFleetMapView
+
+    IFleetMapView <|.. ConsoleFleetMapView
+    ConsoleFleetMapView --> IOut
+
+    IFleetMap <|.. FleetMap
+    IFleetMap ..> IMapStop
+    IFleetMap ..> IStopType
+    IFleetMap ..> MemoryStats
+
+    IStopTypeFactory <|.. StopTypeFactory
+    IMapStop <|.. MapStop
+    IStopType <|.. StopType
+
+    FleetMap o-- IStopTypeFactory
+    FleetMap "1" *-- "*" MapStop
+    FleetMap ..> MemoryStats
+    FleetMap ..> ModelValidator
+
+    StopTypeFactory "1" o-- "*" IStopType
+    StopTypeFactory ..> StopType
+    StopTypeFactory ..> ModelValidator
+
+    MapStop --> IStopType
+    MapStop ..> ModelValidator
+
+    StopType ..> ModelValidator
