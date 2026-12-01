@@ -18,7 +18,8 @@ public class DaytimeExpressBuilder extends AbstractRouteBuilder {
     @Override
     public RouteBuilder addStop(String stop) {
         if (stop == null || stop.isBlank()) {
-            throw new IllegalArgumentException("La parada intermedia no puede estar vacía.");
+            throw new IllegalArgumentException(
+                    "La parada intermedia no puede estar vacía.");
         }
         this.stops.add(stop.trim());
         return this;

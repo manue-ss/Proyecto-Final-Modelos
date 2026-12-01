@@ -2,6 +2,7 @@ package co.edu.udistrital.builder;
 
 import co.edu.udistrital.builder.controller.Client;
 import co.edu.udistrital.builder.model.DaytimeExpressBuilder;
+import co.edu.udistrital.builder.model.DispatchRequest;
 import co.edu.udistrital.builder.model.ExpressRoute;
 import co.edu.udistrital.builder.model.NightTrunkBuilder;
 import co.edu.udistrital.builder.model.RouteDirector;
@@ -57,21 +58,23 @@ class ClientControllerTest {
 
         Optional<ExpressRoute> daytime = client.buildExpressRoute(
                 DaytimeExpressBuilder.PROFILE_NAME,
-                "Portal Usme",
-                List.of("Molinos", "Calle 40 Sur"),
-                "Calle 76",
-                LocalTime.of(5, 45),
-                8,
-                TransferPolicy.MULTIPLE_TRANSFERS);
+                new DispatchRequest(
+                        "Portal Usme",
+                        List.of("Molinos", "Calle 40 Sur"),
+                        "Calle 76",
+                        LocalTime.of(5, 45),
+                        8,
+                        TransferPolicy.MULTIPLE_TRANSFERS));
 
         Optional<ExpressRoute> night = client.buildExpressRoute(
                 NightTrunkBuilder.PROFILE_NAME,
-                "Portal Américas",
-                List.of("Banderas"),
-                "Las Aguas",
-                LocalTime.of(23, 0),
-                15,
-                TransferPolicy.MULTIPLE_TRANSFERS);
+                new DispatchRequest(
+                        "Portal Américas",
+                        List.of("Banderas"),
+                        "Las Aguas",
+                        LocalTime.of(23, 0),
+                        15,
+                        TransferPolicy.MULTIPLE_TRANSFERS));
 
         assertTrue(daytime.isPresent());
         assertTrue(night.isPresent());
@@ -83,30 +86,33 @@ class ClientControllerTest {
     void reportsValidationErrorsThroughOutputAbstractionWithoutStoringInvalidRoutes() {
         Optional<ExpressRoute> emptyDest = client.buildExpressRoute(
                 DaytimeExpressBuilder.PROFILE_NAME,
-                "Portal Sur",
-                List.of("Alquería"),
-                "",
-                LocalTime.of(6, 0),
-                10,
-                TransferPolicy.TERMINAL_ONLY);
+                new DispatchRequest(
+                        "Portal Sur",
+                        List.of("Alquería"),
+                        "",
+                        LocalTime.of(6, 0),
+                        10,
+                        TransferPolicy.TERMINAL_ONLY));
 
         Optional<ExpressRoute> nullTime = client.buildExpressRoute(
                 NightTrunkBuilder.PROFILE_NAME,
-                "Portal Sur",
-                List.of(),
-                "Portal Norte",
-                null,
-                30,
-                TransferPolicy.DIRECT_NO_TRANSFER);
+                new DispatchRequest(
+                        "Portal Sur",
+                        List.of(),
+                        "Portal Norte",
+                        null,
+                        30,
+                        TransferPolicy.DIRECT_NO_TRANSFER));
 
         Optional<ExpressRoute> unknownProfile = client.buildExpressRoute(
                 "Perfil Inexistente",
-                "Portal Sur",
-                List.of(),
-                "Portal Norte",
-                LocalTime.of(6, 0),
-                10,
-                TransferPolicy.DIRECT_NO_TRANSFER);
+                new DispatchRequest(
+                        "Portal Sur",
+                        List.of(),
+                        "Portal Norte",
+                        LocalTime.of(6, 0),
+                        10,
+                        TransferPolicy.DIRECT_NO_TRANSFER));
 
         assertTrue(emptyDest.isEmpty());
         assertTrue(nullTime.isEmpty());

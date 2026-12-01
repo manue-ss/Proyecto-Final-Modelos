@@ -66,7 +66,8 @@ public abstract class AbstractRouteBuilder implements RouteBuilder {
     }
 
     /**
-     * Define la política de transbordo por defecto tras reiniciar el constructor.
+     * Define la política de transbordo por defecto tras reiniciar el
+     * constructor.
      *
      * @return política de transbordo inicial
      */

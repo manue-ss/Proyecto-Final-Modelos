@@ -29,14 +29,16 @@ public class NightTrunkBuilder extends AbstractRouteBuilder {
         if (frequencyMinutes <= 0) {
             return super.setSchedule(departureTime, frequencyMinutes);
         }
-        int adjustedFrequency = Math.max(frequencyMinutes, MINIMUM_NIGHT_FREQUENCY_MINUTES);
+        int adjustedFrequency = Math.max(frequencyMinutes,
+                MINIMUM_NIGHT_FREQUENCY_MINUTES);
         return super.setSchedule(departureTime, adjustedFrequency);
     }
 
     @Override
     public RouteBuilder setTransferPolicy(TransferPolicy transferPolicy) {
         if (transferPolicy == null) {
-            throw new IllegalArgumentException("La política de transbordo es obligatoria.");
+            throw new IllegalArgumentException(
+                    "La política de transbordo es obligatoria.");
         }
         this.transferPolicy = TransferPolicy.DIRECT_NO_TRANSFER;
         return this;

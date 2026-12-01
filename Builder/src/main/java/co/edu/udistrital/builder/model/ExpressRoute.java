@@ -21,14 +21,16 @@ public final class ExpressRoute {
     /**
      * Construye una ruta expreso validando todos sus invariantes de dominio.
      *
-     * @param serviceProfile perfil operacional de la ruta
-     * @param origin estación de origen obligatoria
-     * @param stops lista ordenada de paradas intermedias
-     * @param destination estación de destino obligatoria
-     * @param departureTime hora programada de salida obligatoria
+     * @param serviceProfile   perfil operacional de la ruta
+     * @param origin           estación de origen obligatoria
+     * @param stops            lista ordenada de paradas intermedias
+     * @param destination      estación de destino obligatoria
+     * @param departureTime    hora programada de salida obligatoria
      * @param frequencyMinutes frecuencia de despacho en minutos
-     * @param transferPolicy política de transbordo obligatoria
-     * @throws IllegalArgumentException si algún parámetro obligatorio es nulo, vacío o inválido
+     * @param transferPolicy   política de transbordo obligatoria
+     *
+     * @throws IllegalArgumentException si algún parámetro obligatorio es nulo,
+     *                                  vacío o inválido
      */
     public ExpressRoute(
             String serviceProfile,
@@ -38,21 +40,32 @@ public final class ExpressRoute {
             LocalTime departureTime,
             int frequencyMinutes,
             TransferPolicy transferPolicy) {
-        this.serviceProfile = requireNonBlank(serviceProfile, "El perfil de servicio es obligatorio y no puede estar vacío.");
-        this.origin = requireNonBlank(origin, "La estación de origen es obligatoria y no puede estar vacía.");
-        this.destination = requireNonBlank(destination, "La estación de destino es obligatoria y no puede estar vacía.");
+
+        this.serviceProfile = requireNonBlank(serviceProfile,
+                "El perfil de servicio es obligatorio y no puede estar vacío.");
+        this.origin = requireNonBlank(origin,
+                "La estación de origen es obligatoria y no puede estar vacía.");
+        this.destination = requireNonBlank(destination,
+                "La estación de destino es obligatoria y no puede estar vacía.");
+
         if (this.origin.equalsIgnoreCase(this.destination)) {
-            throw new IllegalArgumentException("La estación de destino debe ser distinta a la estación de origen.");
+            throw new IllegalArgumentException(
+                    "La estación de destino debe ser distinta a la estación de "
+                    + "origen.");
         }
         if (departureTime == null) {
-            throw new IllegalArgumentException("La hora de salida es obligatoria y no puede ser nula.");
+            throw new IllegalArgumentException(
+                    "La hora de salida es obligatoria y no puede ser nula.");
         }
         if (frequencyMinutes <= 0) {
-            throw new IllegalArgumentException("La frecuencia de despacho debe ser mayor a cero minutos.");
+            throw new IllegalArgumentException(
+                    "La frecuencia de despacho debe ser mayor a cero minutos.");
         }
         if (transferPolicy == null) {
-            throw new IllegalArgumentException("La política de transbordo es obligatoria.");
+            throw new IllegalArgumentException(
+                    "La política de transbordo es obligatoria.");
         }
+
         this.stops = sanitizeStops(stops);
         this.departureTime = departureTime;
         this.frequencyMinutes = frequencyMinutes;
@@ -71,7 +84,8 @@ public final class ExpressRoute {
             return List.of();
         }
         return rawStops.stream()
-                .map(stop -> requireNonBlank(stop, "Cada parada intermedia debe tener un nombre válido."))
+                .map(stop -> requireNonBlank(stop,
+                "Cada parada intermedia debe tener un nombre válido."))
                 .toList();
     }
 
@@ -136,6 +150,7 @@ public final class ExpressRoute {
 
     @Override
     public int hashCode() {
-        return Objects.hash(serviceProfile, origin, stops, destination, departureTime, frequencyMinutes, transferPolicy);
+        return Objects.hash(serviceProfile, origin, stops, destination,
+                departureTime, frequencyMinutes, transferPolicy);
     }
 }

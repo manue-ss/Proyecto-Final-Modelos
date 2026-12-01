@@ -12,7 +12,8 @@ import java.util.Objects;
  */
 public class RouteFormatter {
 
-    private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter TIME_FORMATTER
+            = DateTimeFormatter.ofPattern("HH:mm");
     private final IOut out;
 
     /**
@@ -48,15 +49,19 @@ public class RouteFormatter {
         out.showLine("----------- ITINERARIO DE DESPACHO ------------");
         out.showLine("Perfil de servicio : " + route.getServiceProfile());
         out.showLine("Estación origen    : " + route.getOrigin());
+        out.show("Paradas intermedias:");
         if (route.isDirect()) {
-            out.showLine("Paradas intermedias: Ninguna (servicio directo)");
+            out.showLine("Ninguna (servicio directo)");
         } else {
-            out.showLine("Paradas intermedias: " + String.join(" -> ", route.getStops()));
+            out.showLine(String.join(" -> ", route.getStops()));
         }
         out.showLine("Estación destino   : " + route.getDestination());
-        out.showLine("Hora de salida     : " + route.getDepartureTime().format(TIME_FORMATTER));
-        out.showLine("Frecuencia         : Cada " + route.getFrequencyMinutes() + " minutos");
-        out.showLine("Política transbordo: " + route.getTransferPolicy().getDescription());
+        out.showLine("Hora de salida     : " 
+                + route.getDepartureTime().format(TIME_FORMATTER));
+        out.showLine("Frecuencia         : Cada " 
+                + route.getFrequencyMinutes() + " minutos");
+        out.showLine("Política transbordo: " 
+                + route.getTransferPolicy().getDescription());
         out.showLine("-----------------------------------------------");
     }
 
@@ -73,8 +78,23 @@ public class RouteFormatter {
         out.showLine("");
         out.showLine("Rutas registradas (" + routes.size() + "):");
         for (int i = 0; i < routes.size(); i++) {
-            out.showLine("[" + (i + 1) + "]");
+            out.showLine("[      " + (i + 1) + "      ]");
             showItinerary(routes.get(i));
         }
+    }
+
+    /**
+     * Muestra el mensaje de despedida al cerrar la aplicación.
+     */
+    public void showExitMessage() {
+        out.showLine("Finalizando el sistema de despacho expreso.");
+    }
+
+    /**
+     * Muestra el mensaje de error cuando el usuario selecciona una opción
+     * inválida.
+     */
+    public void showInvalidOption() {
+        out.showError("Opción inválida. Intente nuevamente.");
     }
 }
