@@ -13,10 +13,14 @@ import co.edu.udistrital.iterator.view.ItineraryView;
 /**
  * Punto de entrada y raíz de composición del módulo Iterator.
  */
-public class Main {
+public final class Main {
+
+    private Main() {
+    }
 
     /**
-     * Compone las dependencias del patrón Iterator, el controlador y la vista de consola.
+     * Compone las dependencias del patrón Iterator, el controlador y la vista
+     * de consola.
      *
      * @param args argumentos de línea de comandos (no utilizados)
      */

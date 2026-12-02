@@ -1,10 +1,10 @@
 package co.edu.udistrital.iterator.view;
 
 import co.edu.udistrital.io.view.IOut;
-import co.edu.udistrital.iterator.model.Stop;
 
 /**
- * Formateador de presentación en español que delega toda la escritura a {@link IOut}.
+ * Formateador de presentación en español que delega toda la escritura a
+ * {@link IOut}.
  */
 public class ItineraryView implements IItineraryView {
 
@@ -14,45 +14,62 @@ public class ItineraryView implements IItineraryView {
      * Construye la vista de salida conectada a una abstracción {@link IOut}.
      *
      * @param out canal de salida de texto
+     *
      * @throws IllegalArgumentException si {@code out} es nulo
      */
     public ItineraryView(IOut out) {
         if (out == null) {
-            throw new IllegalArgumentException("La salida de consola no puede ser nula.");
+            throw new IllegalArgumentException(
+                    "La salida de consola no puede ser nula.");
         }
         this.out = out;
     }
 
     @Override
-    public void showStopAdded(Stop stop, int totalStops) {
-        out.showLine("Parada registrada: " + formatStop(stop) + " | Total en itinerario: " + totalStops);
+    public void showStopAdded(StopViewData stop, int totalStops) {
+        StopViewData validStop = requireStop(stop);
+        out.showLine("Parada registrada: %s | Total en itinerario: %d"
+                .formatted(formatStop(validStop), totalStops));
     }
 
     @Override
     public void showTraversalStarted(TraversalMode mode, boolean hasNext) {
-        String label = formatMode(mode);
+        String label = formatMode(requireMode(mode));
         if (hasNext) {
-            out.showLine("Recorrido iniciado [" + label + "]. Hay paradas disponibles para avanzar.");
+            out.showLine(
+                    "Recorrido iniciado [%s]. Hay paradas disponibles para "
+                            .formatted(label)
+                    + "avanzar.");
         } else {
-            out.showLine("Recorrido iniciado [" + label + "], pero no hay paradas disponibles para este modo.");
+            out.showLine(
+                    "Recorrido iniciado [%s], pero no hay paradas "
+                            .formatted(label)
+                    + "disponibles para este modo.");
         }
     }
 
     @Override
-    public void showNextStop(TraversalMode mode, Stop stop, boolean hasMore) {
-        String label = formatMode(mode);
-        String remaining = hasMore ? "Quedan paradas por recorrer." : "Fin del recorrido.";
-        out.showLine("[" + label + "] Siguiente parada -> " + formatStop(stop) + " | " + remaining);
+    public void showNextStop(
+            TraversalMode mode, StopViewData stop, boolean hasMore) {
+        String label = formatMode(requireMode(mode));
+        StopViewData validStop = requireStop(stop);
+        String remaining = hasMore
+                ? "Quedan paradas por recorrer."
+                : "Fin del recorrido.";
+        out.showLine("[%s] Siguiente parada -> %s | %s"
+                .formatted(label, formatStop(validStop), remaining));
     }
 
     @Override
     public void showTraversalExhausted(TraversalMode mode) {
-        out.showLine("El recorrido [" + formatMode(mode) + "] ha finalizado; no hay más paradas.");
+        out.showLine("El recorrido [%s] ha finalizado; no hay más paradas."
+                .formatted(formatMode(requireMode(mode))));
     }
 
     @Override
     public void showTraversalNotStarted(TraversalMode mode) {
-        out.showError("Primero debe iniciar el recorrido [" + formatMode(mode) + "].");
+        out.showError("Primero debe iniciar el recorrido [%s]."
+                .formatted(formatMode(requireMode(mode))));
     }
 
     @Override
@@ -66,8 +83,15 @@ public class ItineraryView implements IItineraryView {
         out.showLine("=== Estado del Itinerario ===");
         out.showLine("Corredor: " + corridorName);
         out.showLine("Paradas registradas: " + totalStops);
-        out.showLine("Cursor Pasajeros (Todas): " + formatCursorState(allActive, allHasNext));
-        out.showLine("Cursor Asistencia (PMR): " + formatCursorState(accessibleActive, accessibleHasNext));
+        out.showLine("Cursor Pasajeros (Todas): "
+                + formatCursorState(allActive, allHasNext));
+        out.showLine("Cursor Asistencia (PMR): "
+                + formatCursorState(accessibleActive, accessibleHasNext));
+        if (totalStops > 0 && (allActive || accessibleActive)) {
+            out.showLine(
+                    "Nota: reinicie un recorrido si agregó paradas luego "
+                    + "de iniciarlo.");
+        }
     }
 
     @Override
@@ -75,16 +99,35 @@ public class ItineraryView implements IItineraryView {
         out.showError(errorMessage);
     }
 
+    private StopViewData requireStop(StopViewData stop) {
+        if (stop == null) {
+            throw new IllegalArgumentException(
+                    "Los datos de la parada no pueden ser nulos.");
+        }
+        return stop;
+    }
+
+    private TraversalMode requireMode(TraversalMode mode) {
+        if (mode == null) {
+            throw new IllegalArgumentException(
+                    "El modo de recorrido no puede ser nulo.");
+        }
+        return mode;
+    }
+
     private String formatMode(TraversalMode mode) {
         return switch (mode) {
-            case ALL_STOPS -> "Pasajeros - Todas las paradas";
-            case ACCESSIBLE_PMR -> "Asistencia - Solo accesibles PMR";
+            case ALL_STOPS ->
+                "Pasajeros - Todas las paradas";
+            case ACCESSIBLE_PMR ->
+                "Asistencia - Solo accesibles PMR";
         };
     }
 
-    private String formatStop(Stop stop) {
-        String pmrTag = stop.isAccessiblePmr() ? "PMR: Sí" : "PMR: No";
-        return "[" + stop.getCode() + "] " + stop.getName() + " (Zona: " + stop.getZone() + ", " + pmrTag + ")";
+    private String formatStop(StopViewData stop) {
+        String pmrTag = stop.accessiblePmr() ? "PMR: Sí" : "PMR: No";
+        return "[%s] %s (Zona: %s, %s)".formatted(
+                stop.code(), stop.name(), stop.zone(), pmrTag);
     }
 
     private String formatCursorState(boolean active, boolean hasNext) {

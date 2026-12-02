@@ -4,6 +4,7 @@ import co.edu.udistrital.iterator.model.Itinerary;
 import co.edu.udistrital.iterator.model.Stop;
 import co.edu.udistrital.iterator.model.StopIterator;
 import co.edu.udistrital.iterator.view.IItineraryView;
+import co.edu.udistrital.iterator.view.StopViewData;
 import co.edu.udistrital.iterator.view.TraversalMode;
 import java.util.NoSuchElementException;
 
@@ -22,15 +23,18 @@ public class Client {
      * Construye el controlador con sus colaboradores abstraídos.
      *
      * @param itinerary agregado de paradas del dominio
-     * @param view vista de salida para mostrar resultados y errores
+     * @param view      vista de salida para mostrar resultados y errores
+     *
      * @throws IllegalArgumentException si alguno de los colaboradores es nulo
      */
     public Client(Itinerary itinerary, IItineraryView view) {
         if (itinerary == null) {
-            throw new IllegalArgumentException("El itinerario no puede ser nulo.");
+            throw new IllegalArgumentException(
+                    "El itinerario no puede ser nulo.");
         }
         if (view == null) {
-            throw new IllegalArgumentException("La vista de salida no puede ser nula.");
+            throw new IllegalArgumentException(
+                    "La vista de salida no puede ser nula.");
         }
         this.itinerary = itinerary;
         this.view = view;
@@ -39,27 +43,32 @@ public class Client {
     /**
      * Registra una nueva parada en el itinerario del corredor.
      *
-     * @param code código identificador de la parada
-     * @param name nombre de la parada
-     * @param zone zona o sector de ubicación
-     * @param accessiblePmr indica si es accesible para personas con movilidad reducida
+     * @param code          código identificador de la parada
+     * @param name          nombre de la parada
+     * @param zone          zona o sector de ubicación
+     * @param accessiblePmr indica si es accesible para personas con movilidad
+     *                      reducida
      */
-    public void addStop(String code, String name, String zone, boolean accessiblePmr) {
+    public void addStop(
+            String code, String name, String zone, boolean accessiblePmr) {
         try {
             Stop stop = new Stop(code, name, zone, accessiblePmr);
             itinerary.addStop(stop);
-            view.showStopAdded(stop, itinerary.getStopCount());
-        } catch (IllegalArgumentException e) {
+            view.showStopAdded(toViewData(stop), itinerary.getStopCount());
+        }
+        catch (IllegalArgumentException e) {
             view.showError(e.getMessage());
         }
     }
 
     /**
-     * Inicia o reinicia el iterador secuencial de todas las paradas (modo pasajeros).
+     * Inicia o reinicia el iterador secuencial de todas las paradas (modo
+     * pasajeros).
      */
     public void startAllStopsTraversal() {
         allStopsIterator = itinerary.createAllStopsIterator();
-        view.showTraversalStarted(TraversalMode.ALL_STOPS, allStopsIterator.hasNext());
+        view.showTraversalStarted(
+                TraversalMode.ALL_STOPS, allStopsIterator.hasNext());
     }
 
     /**
@@ -70,11 +79,14 @@ public class Client {
     }
 
     /**
-     * Inicia o reinicia el iterador filtrado de paradas accesibles PMR (modo asistencia).
+     * Inicia o reinicia el iterador filtrado de paradas accesibles PMR (modo
+     * asistencia).
      */
     public void startAccessibleStopsTraversal() {
         accessibleStopsIterator = itinerary.createAccessibleStopsIterator();
-        view.showTraversalStarted(TraversalMode.ACCESSIBLE_PMR, accessibleStopsIterator.hasNext());
+        view.showTraversalStarted(
+                TraversalMode.ACCESSIBLE_PMR,
+                accessibleStopsIterator.hasNext());
     }
 
     /**
@@ -85,13 +97,15 @@ public class Client {
     }
 
     /**
-     * Muestra el estado actual del itinerario y de ambos iteradores independientes.
+     * Muestra el estado actual del itinerario y de ambos iteradores
+     * independientes.
      */
     public void showItineraryStatus() {
         boolean allActive = allStopsIterator != null;
         boolean allHasNext = allActive && allStopsIterator.hasNext();
         boolean accessibleActive = accessibleStopsIterator != null;
-        boolean accessibleHasNext = accessibleActive && accessibleStopsIterator.hasNext();
+        boolean accessibleHasNext = accessibleActive
+                && accessibleStopsIterator.hasNext();
 
         view.showItineraryStatus(
                 itinerary.getCorridorName(),
@@ -113,9 +127,19 @@ public class Client {
                 return;
             }
             Stop current = iterator.next();
-            view.showNextStop(mode, current, iterator.hasNext());
-        } catch (NoSuchElementException e) {
+            view.showNextStop(
+                    mode, toViewData(current), iterator.hasNext());
+        }
+        catch (NoSuchElementException e) {
             view.showError(e.getMessage());
         }
+    }
+
+    private StopViewData toViewData(Stop stop) {
+        return new StopViewData(
+                stop.getCode(),
+                stop.getName(),
+                stop.getZone(),
+                stop.isAccessiblePmr());
     }
 }

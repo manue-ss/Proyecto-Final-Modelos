@@ -4,8 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * ConcreteAggregate del patrón GoF que almacena en orden las paradas de un corredor
- * y fabrica iteradores independientes para recorridos completos o accesibles (PMR).
+ * ConcreteAggregate del patrón GoF que almacena en orden las paradas de un
+ * corredor y fabrica iteradores independientes para recorridos completos o
+ * accesibles (PMR).
  */
 public class RouteItinerary implements Itinerary {
 
@@ -16,13 +17,18 @@ public class RouteItinerary implements Itinerary {
      * Construye un itinerario vacío para un corredor de transporte público.
      *
      * @param corridorName nombre del corredor
-     * @throws IllegalArgumentException si el nombre del corredor es nulo o está en blanco
+     *
+     * @throws IllegalArgumentException si el nombre del corredor es nulo o está
+     *                                  en blanco
      */
     public RouteItinerary(String corridorName) {
         if (corridorName == null || corridorName.isBlank()) {
-            throw new IllegalArgumentException("El nombre del corredor no puede ser nulo ni estar vacío.");
+            throw new IllegalArgumentException(
+                    "El nombre del corredor no puede ser nulo ni estar "
+                    + "vacío.");
         }
-        this.corridorName = corridorName.trim();
+
+        this.corridorName = corridorName.strip();
         this.stops = new ArrayList<>();
     }
 
@@ -34,11 +40,13 @@ public class RouteItinerary implements Itinerary {
     @Override
     public void addStop(Stop stop) {
         if (stop == null) {
-            throw new IllegalArgumentException("La parada a agregar no puede ser nula.");
+            throw new IllegalArgumentException(
+                    "La parada a agregar no puede ser nula.");
         }
         if (stops.contains(stop)) {
             throw new IllegalArgumentException(
-                    "Ya existe una parada registrada con el código '" + stop.getCode() + "'.");
+                    "Ya existe una parada registrada con el código '%s'."
+                            .formatted(stop.getCode()));
         }
         stops.add(stop);
     }

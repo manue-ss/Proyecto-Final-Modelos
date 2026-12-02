@@ -1,8 +1,9 @@
 package co.edu.udistrital.iterator.model;
 
 /**
- * Interfaz Aggregate del patrón GoF que define el contrato de un itinerario de paradas
- * capaz de crear iteradores independientes para distintos modos de recorrido.
+ * Interfaz Aggregate del patrón GoF que define el contrato de un itinerario de
+ * paradas capaz de crear iteradores independientes para distintos modos de
+ * recorrido.
  */
 public interface Itinerary {
 
@@ -17,6 +18,9 @@ public interface Itinerary {
      * Agrega una nueva parada al final del itinerario.
      *
      * @param stop parada a registrar
+     *
+     * @throws IllegalArgumentException si la parada es nula o su código ya
+     *                                  existe en el itinerario
      */
     void addStop(Stop stop);
 
@@ -35,14 +39,16 @@ public interface Itinerary {
     boolean isEmpty();
 
     /**
-     * Crea un iterador independiente para recorrer todas las paradas en orden secuencial.
+     * Crea un iterador independiente para recorrer todas las paradas en orden
+     * secuencial.
      *
      * @return iterador de todas las paradas
      */
     StopIterator createAllStopsIterator();
 
     /**
-     * Crea un iterador independiente para recorrer únicamente las paradas accesibles (PMR).
+     * Crea un iterador independiente para recorrer únicamente las paradas
+     * accesibles (PMR).
      *
      * @return iterador filtrado de paradas accesibles
      */
