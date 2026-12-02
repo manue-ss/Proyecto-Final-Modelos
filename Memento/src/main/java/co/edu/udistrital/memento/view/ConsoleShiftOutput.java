@@ -7,23 +7,23 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
- * Implementación de presentación en consola que formatea los resultados del planificador
- * y delega la escritura real en {@link IOut} de {@code CommonIO}.
+ * Presentador de consola que formatea los resultados del planificador y delega
+ * la escritura real en {@link IOut} de {@code CommonIO}.
  */
 public class ConsoleShiftOutput implements IShiftOutput {
 
-    private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final DateTimeFormatter TIMESTAMP_FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final IOut out;
 
     /**
      * Construye el presentador de consola sobre la abstracción de salida.
-     *
-     * @param out salida estándar proporcionada por {@code CommonIO}
      */
     public ConsoleShiftOutput(IOut out) {
         if (out == null) {
-            throw new IllegalArgumentException("La salida IOut es obligatoria.");
+            throw new IllegalArgumentException(
+                    "La salida IOut es obligatoria.");
         }
         this.out = out;
     }
@@ -45,7 +45,9 @@ public class ConsoleShiftOutput implements IShiftOutput {
 
     @Override
     public void showSchedule(List<DriverShift> shifts) {
-        out.showLine("--- Programación actual de turnos (" + shifts.size() + ") ---");
+        out.showLine(
+                "--- Programación actual de turnos ("
+                        + shifts.size() + ") ---");
         if (shifts.isEmpty()) {
             out.showLine("  (Sin turnos programados)");
             return;
@@ -57,29 +59,42 @@ public class ConsoleShiftOutput implements IShiftOutput {
 
     @Override
     public void showCheckpointSaved(int index, ShiftSnapshot snapshot) {
-        out.showLine("Punto de control guardado [" + index + "]: '" + snapshot.getLabel()
-                + "' (" + snapshot.getShiftCount() + " turnos, "
-                + snapshot.getCreatedAt().format(TIMESTAMP_FORMATTER) + ").");
+        out.showLine(
+                "Punto de control guardado [" + index + "]: '"
+                        + snapshot.getLabel() + "' ("
+                        + snapshot.getShiftCount() + " turnos, "
+                        + snapshot.getCreatedAt().format(TIMESTAMP_FORMATTER)
+                        + ").");
     }
 
     @Override
     public void showCheckpoints(List<ShiftSnapshot> snapshots) {
-        out.showLine("--- Puntos de control guardados (" + snapshots.size() + ") ---");
+        out.showLine(
+                "--- Puntos de control guardados ("
+                        + snapshots.size() + ") ---");
         if (snapshots.isEmpty()) {
             out.showLine("  (No hay puntos de control registrados)");
             return;
         }
         for (int i = 0; i < snapshots.size(); i++) {
             ShiftSnapshot snapshot = snapshots.get(i);
-            out.showLine("  [" + i + "] " + snapshot.getLabel()
-                    + " | Turnos: " + snapshot.getShiftCount()
-                    + " | Creado: " + snapshot.getCreatedAt().format(TIMESTAMP_FORMATTER));
+            out.showLine(
+                    "  [" + i + "] " + snapshot.getLabel()
+                            + " | Turnos: " + snapshot.getShiftCount()
+                            + " | Creado: "
+                            + snapshot.getCreatedAt()
+                                    .format(TIMESTAMP_FORMATTER));
         }
     }
 
     @Override
-    public void showCheckpointRestored(int index, ShiftSnapshot snapshot, List<DriverShift> restoredShifts) {
-        out.showLine("Programación restaurada al punto de control [" + index + "]: '" + snapshot.getLabel() + "'.");
+    public void showCheckpointRestored(
+            int index,
+            ShiftSnapshot snapshot,
+            List<DriverShift> restoredShifts) {
+        out.showLine(
+                "Programación restaurada al punto de control [" + index
+                        + "]: '" + snapshot.getLabel() + "'.");
         showSchedule(restoredShifts);
     }
 
@@ -93,6 +108,7 @@ public class ConsoleShiftOutput implements IShiftOutput {
                 + " | Conductor: " + shift.driverName()
                 + " | Ruta: " + shift.routeCode()
                 + " | Bus: " + shift.busPlate()
-                + " | Horario: " + shift.startTime() + " - " + shift.endTime();
+                + " | Horario: " + shift.startTime()
+                + " - " + shift.endTime();
     }
 }

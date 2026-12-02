@@ -4,24 +4,18 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Guardián (Caretaker) del patrón GoF Memento que administra la colección ordenada
- * de puntos de control sin inspeccionar ni alterar su contenido interno.
+ * Guardián (Caretaker) del patrón GoF Memento que conserva la secuencia de
+ * puntos de control sin acceder al estado interno de los turnos.
  */
 public class ShiftHistory implements IShiftHistory {
 
-    private final List<ShiftSnapshot> snapshots;
-
-    /**
-     * Inicializa un historial de puntos de control vacío.
-     */
-    public ShiftHistory() {
-        this.snapshots = new ArrayList<>();
-    }
+    private final List<ShiftSnapshot> snapshots = new ArrayList<>();
 
     @Override
     public void save(ShiftSnapshot snapshot) {
         if (snapshot == null) {
-            throw new IllegalArgumentException("No se puede guardar un punto de control nulo.");
+            throw new IllegalArgumentException(
+                    "No se puede guardar un punto de control nulo.");
         }
         snapshots.add(snapshot);
     }
@@ -29,7 +23,8 @@ public class ShiftHistory implements IShiftHistory {
     @Override
     public ShiftSnapshot get(int index) {
         if (index < 0 || index >= snapshots.size()) {
-            throw new IndexOutOfBoundsException("Índice de punto de control inválido: " + index);
+            throw new IndexOutOfBoundsException(
+                    "Índice de punto de control inválido: " + index);
         }
         return snapshots.get(index);
     }

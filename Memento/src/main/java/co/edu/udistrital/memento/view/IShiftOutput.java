@@ -5,64 +5,35 @@ import co.edu.udistrital.memento.model.ShiftSnapshot;
 import java.util.List;
 
 /**
- * Abstracción de salida de la vista para presentar resultados y errores de la programación de turnos.
+ * Abstracción de salida de la vista para presentar resultados y errores del
+ * planificador de turnos.
  */
 public interface IShiftOutput {
 
-    /**
-     * Informa que un turno fue agregado exitosamente a la programación actual.
-     *
-     * @param shift turno registrado
-     */
+    /** Muestra el turno recién agregado a la programación. */
     void showShiftAdded(DriverShift shift);
 
-    /**
-     * Informa que un turno fue eliminado de la programación actual.
-     *
-     * @param index índice eliminado
-     */
+    /** Confirma la eliminación del turno en la posición indicada. */
     void showShiftRemoved(int index);
 
-    /**
-     * Informa que la programación actual fue limpiada.
-     */
+    /** Confirma que la programación actual fue limpiada. */
     void showScheduleCleared();
 
-    /**
-     * Muestra la lista de turnos actualmente programados.
-     *
-     * @param shifts lista inmutable de turnos actuales
-     */
+    /** Presenta la lista de turnos actualmente programados. */
     void showSchedule(List<DriverShift> shifts);
 
-    /**
-     * Informa que se guardó un nuevo punto de control en el historial.
-     *
-     * @param index    índice asignado al punto de control
-     * @param snapshot metadatos del punto de control guardado
-     */
+    /** Informa el guardado de un punto de control con su índice asignado. */
     void showCheckpointSaved(int index, ShiftSnapshot snapshot);
 
-    /**
-     * Muestra todos los puntos de control almacenados en el historial.
-     *
-     * @param snapshots lista de instantáneas almacenadas
-     */
+    /** Lista todos los puntos de control almacenados en el historial. */
     void showCheckpoints(List<ShiftSnapshot> snapshots);
 
-    /**
-     * Informa que la programación fue restaurada a partir de un punto de control previo.
-     *
-     * @param index          índice del punto de control restaurado
-     * @param snapshot       metadatos del punto de control restaurado
-     * @param restoredShifts turnos vigentes tras la restauración
-     */
-    void showCheckpointRestored(int index, ShiftSnapshot snapshot, List<DriverShift> restoredShifts);
+    /** Presenta el punto de control restaurado y los turnos vigentes. */
+    void showCheckpointRestored(
+            int index,
+            ShiftSnapshot snapshot,
+            List<DriverShift> restoredShifts);
 
-    /**
-     * Muestra un mensaje de error controlado al usuario.
-     *
-     * @param message descripción del error
-     */
+    /** Muestra un mensaje de error controlado al usuario. */
     void showError(String message);
 }

@@ -3,21 +3,18 @@ package co.edu.udistrital.memento.model;
 import java.util.List;
 
 /**
- * Contrato del Originador en el patrón GoF Memento para la planificación de turnos de conductores.
+ * Contrato del Originador en el patrón GoF Memento para la planificación de
+ * turnos de conductores.
  */
 public interface IShiftPlanner {
 
     /**
-     * Agrega un turno validando duplicados y conflictos horarios del mismo conductor.
-     *
-     * @param shift turno de conducción a registrar
+     * Agrega un turno validando duplicados y traslapes del mismo conductor.
      */
     void addShift(DriverShift shift);
 
     /**
-     * Elimina el turno ubicado en la posición indicada.
-     *
-     * @param index índice base cero del turno en la programación actual
+     * Elimina el turno ubicado en la posición base cero indicada.
      */
     void removeShift(int index);
 
@@ -27,24 +24,21 @@ public interface IShiftPlanner {
     void clearShifts();
 
     /**
-     * Retorna una vista inmutable de los turnos actualmente programados.
-     *
-     * @return lista inmutable de turnos actuales
+     * Retorna una copia inmutable de los turnos programados.
      */
     List<DriverShift> getShifts();
 
     /**
-     * Crea un memento opaco e inmutable con el estado actual de la programación.
+     * Produce un memento opaco e inmutable con el estado actual.
      *
      * @param label etiqueta descriptiva del punto de control
+     *
      * @return instantánea inmutable del estado actual
      */
     ShiftSnapshot createSnapshot(String label);
 
     /**
-     * Restaura la programación interna del planificador a partir de un memento previo.
-     *
-     * @param snapshot punto de control previamente generado por el planificador
+     * Restaura la programación interna a partir de un memento previo.
      */
     void restore(ShiftSnapshot snapshot);
 }

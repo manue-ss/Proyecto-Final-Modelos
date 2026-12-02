@@ -4,6 +4,7 @@ import co.edu.udistrital.io.view.IIn;
 import co.edu.udistrital.io.view.IOFactory;
 import co.edu.udistrital.io.view.IOut;
 import co.edu.udistrital.memento.controller.Client;
+import co.edu.udistrital.memento.controller.IShiftController;
 import co.edu.udistrital.memento.model.IShiftHistory;
 import co.edu.udistrital.memento.model.IShiftPlanner;
 import co.edu.udistrital.memento.model.ShiftHistory;
@@ -18,9 +19,7 @@ import co.edu.udistrital.memento.view.IShiftOutput;
 public class Main {
 
     /**
-     * Compone las dependencias del patrón Memento y lanza la interfaz de consola.
-     *
-     * @param args argumentos de línea de comandos
+     * Compone las dependencias del patrón Memento y lanza el menú de consola.
      */
     public static void main(String[] args) {
         IOFactory ioFactory = new IOFactory();
@@ -30,8 +29,9 @@ public class Main {
             IShiftOutput shiftOutput = new ConsoleShiftOutput(out);
             IShiftPlanner planner = new ShiftPlanner();
             IShiftHistory history = new ShiftHistory();
-            Client client = new Client(planner, history, shiftOutput);
-            ConsoleShiftMenu menu = new ConsoleShiftMenu(client, in, out);
+            IShiftController controller
+                    = new Client(planner, history, shiftOutput);
+            ConsoleShiftMenu menu = new ConsoleShiftMenu(controller, in, out);
             menu.start();
         } finally {
             in.close();
