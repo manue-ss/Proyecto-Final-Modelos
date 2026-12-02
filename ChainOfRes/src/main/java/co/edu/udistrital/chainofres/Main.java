@@ -18,7 +18,8 @@ import co.edu.udistrital.io.view.IOut;
 public class Main {
 
     /**
-     * Compone la cadena de responsabilidad, el controlador y la vista de consola, y lanza el menú.
+     * Compone la cadena de responsabilidad, el controlador y la vista,
+     * y lanza el menú de consola.
      *
      * @param args argumentos de línea de comandos
      */

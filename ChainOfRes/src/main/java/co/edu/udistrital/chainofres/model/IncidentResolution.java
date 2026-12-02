@@ -1,15 +1,17 @@
 package co.edu.udistrital.chainofres.model;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Resultado inmutable del procesamiento de una incidencia a través de la cadena de responsabilidad.
+ * Resultado del procesamiento de una incidencia a través de la cadena de
+ * responsabilidad.
  *
  * @param incident    incidencia evaluada
  * @param resolved    indica si algún eslabón atendió la incidencia
- * @param resolvedBy  nombre del nivel que resolvió la incidencia, o {@code null} si no fue atendida
+ * @param resolvedBy  nombre del nivel que resolvió, o {@code null}
  * @param actionTaken acción operativa ejecutada o motivo de no atención
- * @param trace       recorrido ordenado de eslabones que evaluaron la incidencia
+ * @param trace       recorrido ordenado de eslabones evaluados
  */
 public record IncidentResolution(
         Incident incident,
@@ -19,18 +21,22 @@ public record IncidentResolution(
         List<String> trace) {
 
     /**
-     * Valida la integridad del resultado y protege la inmutabilidad de la traza.
+     * Valida la integridad del resultado y crea una copia mutable de la traza
+     * para registrar el retorno de la cadena.
      */
     public IncidentResolution {
         if (incident == null) {
-            throw new IllegalArgumentException("La incidencia del resultado no puede ser nula.");
+            throw new IllegalArgumentException(
+                    "La incidencia del resultado no puede ser nula.");
         }
         if (actionTaken == null || actionTaken.isBlank()) {
-            throw new IllegalArgumentException("La acción tomada es obligatoria.");
+            throw new IllegalArgumentException(
+                    "La acción tomada es obligatoria.");
         }
         if (trace == null) {
-            throw new IllegalArgumentException("La traza de escalamiento no puede ser nula.");
+            throw new IllegalArgumentException(
+                    "La traza de escalamiento no puede ser nula.");
         }
-        trace = List.copyOf(trace);
+        trace = new ArrayList<>(trace);
     }
 }

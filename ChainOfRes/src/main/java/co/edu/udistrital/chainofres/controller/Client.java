@@ -9,8 +9,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Controlador de casos de uso y cliente (Client) de la cadena de responsabilidad.
- * Orquesta el envío de incidencias hacia el modelo y delega la presentación a la vista.
+ * Controlador de casos de uso y cliente (Client) de la cadena de
+ * responsabilidad. Orquesta el envío de incidencias hacia el modelo y delega
+ * la presentación a la vista.
  */
 public class Client {
 
@@ -19,15 +20,17 @@ public class Client {
     private final List<IncidentResolution> history;
 
     /**
-     * Construye el controlador inyectando la cabeza de la cadena y la salida de la vista.
+     * Construye el controlador inyectando la cabeza de la cadena y la salida
+     * de la vista.
      *
      * @param handlerChain primer eslabón de la cadena de manejo de incidencias
-     * @param output       abstracción de salida para mostrar resultados y errores
+     * @param output       abstracción de salida para resultados y errores
      * @throws IllegalArgumentException si alguna dependencia es nula
      */
     public Client(IncidentHandler handlerChain, IIncidentOutput output) {
         if (handlerChain == null || output == null) {
-            throw new IllegalArgumentException("Las dependencias de Client no pueden ser nulas.");
+            throw new IllegalArgumentException(
+                    "Las dependencias de Client no pueden ser nulas.");
         }
         this.handlerChain = handlerChain;
         this.output = output;
@@ -35,13 +38,13 @@ public class Client {
     }
 
     /**
-     * Registra y procesa una nueva incidencia operativa a través de la cadena de responsabilidad.
+     * Registra y procesa una nueva incidencia operativa mediante la cadena.
      *
      * @param code          código de la incidencia
      * @param location      estación, troncal o ruta afectada
      * @param description   descripción de la novedad
-     * @param severityLevel nivel numérico de severidad (1 = Menor, 2 = Media, 3 = Crítica)
-     * @return resultado del procesamiento envuelto en {@link Optional}, o vacío si ocurrió un error de validación
+     * @param severityLevel nivel numérico (1 = Menor, 2 = Media, 3 = Crítica)
+     * @return resultado envuelto en {@link Optional}, o vacío si hay error
      */
     public Optional<IncidentResolution> reportIncident(
             String code,
@@ -49,7 +52,8 @@ public class Client {
             String description,
             int severityLevel) {
         try {
-            Incident incident = new Incident(code, location, description, severityLevel);
+            Incident incident = new Incident(
+                    code, location, description, severityLevel);
             IncidentResolution resolution = handlerChain.handle(incident);
             history.add(resolution);
             output.showResolution(resolution);

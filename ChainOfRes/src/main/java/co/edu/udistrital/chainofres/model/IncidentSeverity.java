@@ -1,7 +1,8 @@
 package co.edu.udistrital.chainofres.model;
 
 /**
- * Niveles de severidad para incidencias operativas en el sistema de transporte público.
+ * Niveles de severidad para incidencias operativas en el sistema de transporte
+ * público.
  */
 public enum IncidentSeverity {
 
@@ -15,6 +16,12 @@ public enum IncidentSeverity {
     private final int level;
     private final String label;
 
+    /**
+     * Construye una constante de severidad con su nivel numérico y etiqueta.
+     *
+     * @param level nivel numérico de severidad
+     * @param label etiqueta descriptiva en español
+     */
     IncidentSeverity(int level, String label) {
         this.level = level;
         this.label = label;
@@ -39,11 +46,13 @@ public enum IncidentSeverity {
     }
 
     /**
-     * Convierte un nivel numérico en su constante {@link IncidentSeverity} correspondiente.
+     * Convierte un nivel numérico en su constante {@link IncidentSeverity}.
      *
-     * @param level nivel numérico de severidad (1 = Menor, 2 = Media, 3 = Crítica)
+     * @param level nivel numérico (1 = Menor, 2 = Media, 3 = Crítica)
+     *
      * @return severidad correspondiente al nivel indicado
-     * @throws IllegalArgumentException si el nivel está fuera del rango permitido
+     *
+     * @throws IllegalArgumentException si el nivel está fuera de rango
      */
     public static IncidentSeverity fromLevel(int level) {
         for (IncidentSeverity severity : values()) {
@@ -52,7 +61,8 @@ public enum IncidentSeverity {
             }
         }
         throw new IllegalArgumentException(
-                "Nivel de severidad fuera de rango (" + level + "). Debe estar entre "
-                        + MIN_LEVEL + " y " + MAX_LEVEL + ".");
+                "Nivel de severidad fuera de rango (" + level
+                + "). Debe estar entre " + MIN_LEVEL
+                + " y " + MAX_LEVEL + ".");
     }
 }

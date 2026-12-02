@@ -17,27 +17,34 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Pruebas de caja negra para el controlador {@link Client} con doble de salida en memoria.
+ * Pruebas de caja negra para {@link Client} con doble de salida en memoria.
  */
 class ClientControllerTest {
 
     private InMemoryIncidentOutput outputDouble;
     private Client client;
 
+    /**
+     * Configura la cadena de manejo y el controlador antes de cada prueba.
+     */
     @BeforeEach
     void setUp() {
         IncidentHandler operator = new StationOperatorHandler();
-        operator.setNext(new LineSupervisorHandler()).setNext(new ControlCenterHandler());
+        operator.setNext(new LineSupervisorHandler())
+                .setNext(new ControlCenterHandler());
         outputDouble = new InMemoryIncidentOutput();
         client = new Client(operator, outputDouble);
     }
 
+    /**
+     * Verifica el reporte exitoso y el almacenamiento en el historial.
+     */
     @Test
     void reportsIncidentAndStoresResolutionInHistory() {
         assertTrue(client.showIncidentHistory().isEmpty());
 
         Optional<IncidentResolution> result = client.reportIncident(
-                "INC-10", "Estación Calle 26", "Demora en despacho de ruta", 2);
+                "INC-10", "Estación Calle 26", "Demora en despacho", 2);
 
         assertTrue(result.isPresent());
         assertEquals("Supervisor de Línea", result.get().resolvedBy());
@@ -47,28 +54,43 @@ class ClientControllerTest {
         assertEquals(2, outputDouble.historySnapshots.size());
     }
 
+    /**
+     * Verifica que errores de validación se reporten sin detener el flujo.
+     */
     @Test
     void capturesValidationErrorsWithoutStoppingFlow() {
-        Optional<IncidentResolution> invalidSeverity = client.reportIncident(
+        Optional<IncidentResolution> invalid = client.reportIncident(
                 "INC-11", "Portal Tunal", "Severidad inválida", 9);
 
-        assertTrue(invalidSeverity.isEmpty());
+        assertTrue(invalid.isEmpty());
         assertEquals(1, outputDouble.errors.size());
         assertEquals(0, outputDouble.resolutions.size());
         assertTrue(client.showIncidentHistory().isEmpty());
     }
 
+    /**
+     * Verifica que el constructor rechace dependencias nulas.
+     */
     @Test
     void rejectsNullDependencies() {
         IncidentHandler handler = new StationOperatorHandler();
-        assertThrows(IllegalArgumentException.class, () -> new Client(null, outputDouble));
-        assertThrows(IllegalArgumentException.class, () -> new Client(handler, null));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Client(null, outputDouble));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Client(handler, null));
     }
 
-    private static final class InMemoryIncidentOutput implements IIncidentOutput {
+    /**
+     * Doble de salida en memoria para verificar las llamadas del controlador.
+     */
+    private static final class InMemoryIncidentOutput
+            implements IIncidentOutput {
 
         private final List<IncidentResolution> resolutions = new ArrayList<>();
-        private final List<List<IncidentResolution>> historySnapshots = new ArrayList<>();
+        private final List<List<IncidentResolution>> historySnapshots =
+                new ArrayList<>();
         private final List<String> errors = new ArrayList<>();
 
         @Override

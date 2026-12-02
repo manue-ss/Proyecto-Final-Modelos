@@ -4,12 +4,14 @@ import co.edu.udistrital.chainofres.model.IncidentResolution;
 import java.util.List;
 
 /**
- * Abstracción de salida de la vista para presentar resultados y errores de incidencias.
+ * Abstracción de salida de la vista para mostrar resultados y errores de
+ * incidencias.
  */
 public interface IIncidentOutput {
 
     /**
-     * Presenta el resultado del procesamiento de una incidencia y su traza de escalamiento.
+     * Presenta el resultado del procesamiento de una incidencia y su traza de
+     * escalamiento.
      *
      * @param resolution resultado obtenido de la cadena de responsabilidad
      */
