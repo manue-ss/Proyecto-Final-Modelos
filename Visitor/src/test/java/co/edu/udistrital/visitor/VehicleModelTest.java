@@ -1,8 +1,16 @@
-// Archivo: VehicleModelTest.java | Paquete: co.edu.udistrital.visitor
 package co.edu.udistrital.visitor;
 
+import co.edu.udistrital.visitor.model.Bus;
+import co.edu.udistrital.visitor.model.Motorcycle;
+import co.edu.udistrital.visitor.model.Uber;
+import co.edu.udistrital.visitor.model.Vehicle;
+import co.edu.udistrital.visitor.model.VehicleSnapshot;
+import co.edu.udistrital.visitor.model.WheelRegistry;
+import co.edu.udistrital.visitor.model.WheelSpec;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -10,73 +18,152 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Clase de pruebas unitarias segregada para validar las entidades de dominio internas
- * (Bus, Uber, Motorcycle), la resolución del tipo vía getClass().getSimpleName(),
- * el registro dinámico WheelRegistry y el método clásico toString() con delimitador.
+ * Pruebas unitarias de las entidades del dominio, invariantes numéricas y
+ * compatibilidad de llantas.
  */
 public class VehicleModelTest {
 
+    private WheelRegistry catalog;
+
     @BeforeEach
     public void setUp() {
-        AppConfig.loadDefaultProperties();
-        WheelRegistry.loadDefaultRegistry();
+        catalog = TestFixtures.defaultCatalog();
     }
 
     @Test
-    public void testVehicleTypeResolvedViaGetClassAndWheelsFromProperties() {
-        IVehicle bus = new Bus("BUS100", 60.0, 20.0, 2);
-        IVehicle uber = new Uber("UBR100", 12.0, 4.0, 1);
-        IVehicle moto = new Motorcycle("MOT100", 4.0, 1.0, 1);
+    public void testVehicleVariantsAndSnapshotState() {
+        WheelSpec busWheel = catalog.getDefaultWheelForVehicleType("Bus");
+        WheelSpec uberWheel = catalog.getDefaultWheelForVehicleType("Uber");
+        WheelSpec motoWheel =
+                catalog.getWheelsForVehicleType("Motorcycle").get(1);
 
-        assertEquals("Bus", bus.getVehicleType());
-        assertEquals("Uber", uber.getVehicleType());
-        assertEquals("Motorcycle", moto.getVehicleType());
+        Vehicle standardBus = new Bus(
+                "bus100", 60.0, 20.0, TestFixtures.STANDARD_BUS_WHEELS,
+                2, false, busWheel, TestFixtures.EPSILON);
+        Vehicle articulatedBus = new Bus(
+                "art900", 100.0, 40.0, TestFixtures.ARTICULATED_BUS_WHEELS,
+                4, true, busWheel, TestFixtures.EPSILON);
+        Vehicle hybridUber = new Uber(
+                "ubr100", 12.0, 4.0, TestFixtures.UBER_WHEELS,
+                1, true, uberWheel, TestFixtures.EPSILON);
+        Vehicle moto = new Motorcycle(
+                "mot100", 4.0, 1.0, TestFixtures.MOTORCYCLE_WHEELS,
+                1, 321, motoWheel, TestFixtures.EPSILON);
 
-        assertEquals(AppConfig.getInt("vehicle.bus.wheels"), bus.getTotalWheels());
-        assertEquals(AppConfig.getInt("vehicle.uber.wheels"), uber.getTotalWheels());
-        assertEquals(AppConfig.getInt("vehicle.motorcycle.wheels"), moto.getTotalWheels());
+        assertEquals(6, standardBus.getTotalWheels());
+        assertEquals(10, articulatedBus.getTotalWheels());
+        assertEquals(4, hybridUber.getTotalWheels());
+        assertEquals(2, moto.getTotalWheels());
+
+        VehicleSnapshot busSnapshot = articulatedBus.toSnapshot();
+        assertEquals("Bus", busSnapshot.vehicleType());
+        assertEquals("ART900", busSnapshot.licensePlate());
+        assertTrue(busSnapshot.specialVariant());
+
+        VehicleSnapshot motoSnapshot = moto.toSnapshot();
+        assertEquals("Motorcycle", motoSnapshot.vehicleType());
+        assertEquals(321, motoSnapshot.displacementCc());
+        assertFalse(motoSnapshot.specialVariant());
     }
 
     @Test
-    public void testClassicToStringUsesConfiguredLineDelimiterAndGenericWheelSpec() {
-        String delimiter = AppConfig.getLineDelimiter();
-        WheelSpec touringSpec = WheelRegistry.getWheelsForVehicleType("Motorcycle").get(1);
-        IVehicle moto = new Motorcycle("MOT777", 4.0, 1.5, 1, touringSpec);
-
-        String rawToString = moto.toString();
-
-        assertTrue(rawToString.contains(delimiter));
-        assertFalse(rawToString.contains("\n"));
-        assertTrue(rawToString.contains("Tipo: Motorcycle"));
-        assertTrue(rawToString.contains("Placa: MOT777"));
-        assertTrue(rawToString.contains(touringSpec.getName()));
+    public void testPlateNormalizationUsesLocaleRoot() {
+        Locale previous = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            WheelSpec uberWheel = catalog.getDefaultWheelForVehicleType("Uber");
+            Vehicle uber = new Uber(
+                    "ibi123", 12.0, 4.0, TestFixtures.UBER_WHEELS,
+                    1, false, uberWheel, TestFixtures.EPSILON);
+            assertEquals("IBI123", uber.getLicensePlate());
+        } finally {
+            Locale.setDefault(previous);
+        }
     }
 
     @Test
-    public void testIncompatibleWheelSpecForVehicleTypeThrowsException() {
-        WheelSpec motoWheel = WheelRegistry.getDefaultWheelForVehicleType("Motorcycle");
-        WheelSpec busWheel = WheelRegistry.getDefaultWheelForVehicleType("Bus");
-        WheelSpec uberWheel = WheelRegistry.getDefaultWheelForVehicleType("Uber");
+    public void testIncompatibleWheelSpecThrowsException() {
+        WheelSpec motoWheel =
+                catalog.getDefaultWheelForVehicleType("Motorcycle");
+        WheelSpec busWheel = catalog.getDefaultWheelForVehicleType("Bus");
+        WheelSpec uberWheel = catalog.getDefaultWheelForVehicleType("Uber");
 
-        assertThrows(IllegalArgumentException.class,
-                () -> new Bus("BUS111", 50.0, 10.0, 2, motoWheel));
-        assertThrows(IllegalArgumentException.class,
-                () -> new Uber("UBR111", 12.0, 5.0, 1, busWheel));
-        assertThrows(IllegalArgumentException.class,
-                () -> new Motorcycle("MOT111", 4.0, 1.0, 1, uberWheel));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Bus(
+                        "BUS111", 50.0, 10.0, 6, 2, false,
+                        motoWheel, TestFixtures.EPSILON));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Uber(
+                        "UBR111", 12.0, 5.0, 4, 1, false,
+                        busWheel, TestFixtures.EPSILON));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Motorcycle(
+                        "MOT111", 4.0, 1.0, 2, 1, 200,
+                        uberWheel, TestFixtures.EPSILON));
     }
 
     @Test
-    public void testInvalidVehicleInvariantsThrowException() {
-        assertThrows(IllegalArgumentException.class, () -> new Bus("   ", 50.0, 10.0, 1));
-        assertThrows(IllegalArgumentException.class, () -> new Uber(null, 12.0, 5.0, 1));
-        assertThrows(IllegalArgumentException.class, () -> new Motorcycle("MOT111", 0.0, 0.0, 1));
-        assertThrows(IllegalArgumentException.class, () -> new Bus("BUS111", -20.0, 0.0, 1));
-        assertThrows(IllegalArgumentException.class, () -> new Uber("UBR111", 12.0, -1.0, 1));
-        assertThrows(IllegalArgumentException.class, () -> new Uber("UBR111", 12.0, 15.0, 1));
-        assertThrows(IllegalArgumentException.class, () -> new Bus("BUS111", 50.0, 10.0, 7));
-        assertThrows(IllegalArgumentException.class, () -> new Uber("UBR111", 12.0, 5.0, 5));
-        assertThrows(IllegalArgumentException.class, () -> new Motorcycle("MOT111", 4.0, 1.0, 3));
-        assertThrows(IllegalArgumentException.class, () -> new Motorcycle("MOT111", 4.0, 1.0, -1));
+    public void testInvalidAndNonFiniteInvariantsThrowException() {
+        WheelSpec busWheel = catalog.getDefaultWheelForVehicleType("Bus");
+        WheelSpec uberWheel = catalog.getDefaultWheelForVehicleType("Uber");
+        WheelSpec motoWheel =
+                catalog.getDefaultWheelForVehicleType("Motorcycle");
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Bus(
+                        "   ", 50.0, 10.0, 6, 1, false,
+                        busWheel, TestFixtures.EPSILON));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Uber(
+                        null, 12.0, 5.0, 4, 1, false,
+                        uberWheel, TestFixtures.EPSILON));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Bus(
+                        "BUS111", Double.NaN, 10.0, 6, 1, false,
+                        busWheel, TestFixtures.EPSILON));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Bus(
+                        "BUS111", Double.POSITIVE_INFINITY, 10.0, 6, 1, false,
+                        busWheel, TestFixtures.EPSILON));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Uber(
+                        "UBR111", 12.0, Double.NaN, 4, 1, false,
+                        uberWheel, TestFixtures.EPSILON));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Uber(
+                        "UBR111", 12.0, 15.0, 4, 1, false,
+                        uberWheel, TestFixtures.EPSILON));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Bus(
+                        "BUS111", 50.0, 10.0, 6, 7, false,
+                        busWheel, TestFixtures.EPSILON));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Bus(
+                        "BUS111", 50.0, 10.0, 0, 0, false,
+                        busWheel, TestFixtures.EPSILON));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Bus(
+                        "BUS111", 50.0, 10.0, 6, 1, false,
+                        busWheel, Double.NaN));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new Motorcycle(
+                        "MOT111", 4.0, 1.0, 2, 1, 0,
+                        motoWheel, TestFixtures.EPSILON));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new WheelSpec("Bus", "Test", Double.NaN));
     }
 }

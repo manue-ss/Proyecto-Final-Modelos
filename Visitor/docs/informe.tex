@@ -1,0 +1,316 @@
+\section{Patrón de Comportamiento: Visitor}
+\label{sec:patron_Visitor}
+
+\subsection{Situación problema}
+
+Una empresa de transporte público opera buses estándar, buses articulados, automóviles de plataforma y motocicletas en una misma flota. Cada vehículo visita periódicamente dos puntos de servicio: la estación de combustible y el taller mecánico. La estación calcula el tipo de combustible y la tarifa por galón según la categoría y variante técnica del automotor. El taller reemplaza ruedas desgastadas según referencias del catálogo y cobra una tarea técnica distinta para cada clase de vehículo. Incorporar inspecciones adicionales o nuevas tarifas no debe obligar a modificar la definición operativa de los vehículos ni a mezclar reglas de cobro con sus datos físicos.
+
+\subsection{Pregunta problema}
+
+¿Cómo agregar operaciones externas diferenciadas para cada tipo de vehículo de una flota sin modificar las clases de vehículos ni llenar el código de condicionales sobre su tipo?
+
+\subsection{Solución mediante el patrón Visitor}
+
+El patrón Visitor separa las operaciones de servicio de la estructura de objetos que representa los vehículos. Cada elemento de la flota expone un método de aceptación que recibe un objeto visitante genérico. El elemento invoca entonces al visitante pasándose a sí mismo como argumento para resolver en tiempo de ejecución la sobrecarga exacta de su clase concreta. Este mecanismo de doble despacho evita consultas explícitas de tipo y dirige cada cálculo hacia la variante correspondiente del visitante. Una estructura de flota recorre todos los automotores registrados y aplica el mismo visitante sobre cada uno. Agregar un servicio nuevo requiere crear únicamente otra implementación de visitante sin alterar los vehículos existentes.
+
+\subsection{Diagrama de clases}
+
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Visitor/docs/DiagramaVisitor.png}
+  \caption{Diagrama de clases del patrón Visitor}
+  \label{fig:diagrama_Visitor}
+\end{figure}
+
+El diagrama muestra la composición desde \texttt{Main}, la delegación de \texttt{Client} hacia \texttt{ServiceCenterFleet} e \texttt{IVehicleVisitor}, y la herencia entre \texttt{Vehicle} y los visitantes concretos.
+
+\subsection{Rol de las clases en el código y el diagrama}
+
+La arquitectura aplica responsabilidad única al separar dominio en \texttt{Vehicle}, orquestación en \texttt{Client} y formato en \texttt{VisitorConsoleView}. \texttt{IVehicleVisitor} cumple el principio abierto/cerrado porque admite servicios nuevos sin editar \texttt{Bus}, \texttt{Uber} ni \texttt{Motorcycle}. \texttt{Client} y \texttt{VisitorConsoleMenu} cumplen inversión de dependencias al operar mediante \texttt{IVehicleVisitor}, \texttt{IVisitorView}, \texttt{IIn} e \texttt{IOut}.
+
+\begin{itemize}
+  \item \textbf{Punto de entrada (Main)}: Carga parámetros desde \texttt{ConfigLoader}, ensambla modelo, controlador y vista, e inicia el menú interactivo.
+  \item \textbf{Cargador de configuración (ConfigLoader)}: Lee \texttt{config.properties} y \texttt{wheels.csv}, e instancia la flota y los visitantes con sus tarifas.
+  \item \textbf{Cliente (Client)}: Coordina casos de uso entre vista y modelo, delega visitantes sobre la flota y envía errores a \texttt{IVisitorView}.
+  \item \textbf{Menú de consola (VisitorConsoleMenu)}: Captura comandos del operador mediante \texttt{IIn} y un mapa de opciones, valida entradas e invoca a \texttt{Client}.
+  \item \textbf{Interfaz de vista (IVisitorView)}: Declara operaciones de salida para mostrar instantáneas, comprobantes, catálogo de llantas y mensajes de error.
+  \item \textbf{Vista de consola (VisitorConsoleView)}: Traduce comprobantes e instantáneas del dominio a texto en español y escribe mediante \texttt{IOut}.
+  \item \textbf{Visitante (IVehicleVisitor)}: Declara las sobrecargas \texttt{visit(Bus)}, \texttt{visit(Uber)} y \texttt{visit(Motorcycle)} que devuelven \texttt{ServiceReceipt}.
+  \item \textbf{Visitante concreto (GasStationVisitor)}: Selecciona el combustible y la tarifa según variante o cilindraje, carga el faltante y genera \texttt{ServiceReceipt}.
+  \item \textbf{Visitante concreto (MechanicWorkshopVisitor)}: Reemplaza ruedas desgastadas según \texttt{WheelSpec}, cobra la tarea técnica del vehículo y genera \texttt{ServiceReceipt}.
+  \item \textbf{Elemento abstracto (Vehicle)}: Encapsula placa, combustible y ruedas, valida invariantes físicas y declara \texttt{accept(IVehicleVisitor)} para el doble despacho.
+  \item \textbf{Elemento concreto (Bus)}: Modela buses estándar o articulados y redirige la visita hacia \texttt{visit(this)}.
+  \item \textbf{Elemento concreto (Uber)}: Modela automóviles convencionales o híbridos y redirige la visita hacia \texttt{visit(this)}.
+  \item \textbf{Elemento concreto (Motorcycle)}: Modela motocicletas con su cilindraje en cc y redirige la visita hacia \texttt{visit(this)}.
+  \item \textbf{Estructura de objetos (ServiceCenterFleet)}: Almacena vehículos por placa en un mapa ordenado y ejecuta visitantes sobre uno o todos los elementos.
+  \item \textbf{Catálogo de llantas (WheelRegistry)}: Agrupa \texttt{WheelSpec} por nombre de clase en mapas en memoria para consulta y registro dinámico.
+  \item \textbf{Objeto de valor (WheelSpec)}: Representa una referencia inmutable de llanta con tipo de vehículo compatible, nombre y precio unitario.
+  \item \textbf{Instantánea de vehículo (VehicleSnapshot)}: Transporta el estado técnico inmutable de un vehículo desde el modelo hacia la capa de vista.
+  \item \textbf{Comprobante de servicio (ServiceReceipt)}: Unifica el encabezado y la lista de líneas \texttt{ReceiptItem} facturadas por cualquier visitante.
+\end{itemize}
+
+\subsection{Clases principales y ejecución general}
+
+\texttt{Main} carga la configuración externa mediante \texttt{ConfigLoader}, crea \texttt{WheelRegistry}, \texttt{ServiceCenterFleet}, \texttt{GasStationVisitor} y \texttt{MechanicWorkshopVisitor}, e inyecta esas instancias junto con \texttt{IVisitorView} en \texttt{Client}. El controlador \texttt{Client} depende de las abstracciones \texttt{IVehicleVisitor} e \texttt{IVisitorView} y delega la captura de datos a \texttt{VisitorConsoleMenu}. Cuando el operador solicita una atención, \texttt{Client} invoca a \texttt{ServiceCenterFleet} con el visitante correspondiente y entrega el \texttt{ServiceReceipt} resultante a \texttt{IVisitorView}. \texttt{Client} desconoce cómo calcula cada visitante las tarifas, cómo almacena los vehículos la flota y qué dispositivo usa la vista para imprimir.
+
+\lstinputlisting[caption={Clase \texttt{Main} (Punto de entrada)}]{Visitor/src/main/java/co/edu/udistrital/visitor/Main.java}
+
+\lstinputlisting[caption={Clase \texttt{Client} (Cliente)}]{Visitor/src/main/java/co/edu/udistrital/visitor/controller/Client.java}
+
+\subsection{Salida del programa}
+
+El escenario registra el bus articulado \texttt{BUS777}, el automóvil híbrido \texttt{UBR101} y la motocicleta \texttt{MOT303}, y luego ejecuta ambos visitantes por lotes sobre la flota. La salida comprueba que \texttt{GasStationVisitor} y \texttt{MechanicWorkshopVisitor} aplican combustibles, llantas y tarifas distintas por vehículo y actualizan su estado final.
+
+\begin{lstlisting}[language={}, ndkeywords={}, numbers=none, caption={Salida de consola del patrón Visitor}]
+=======================================================
+   ESTACIÓN DE SERVICIO Y TALLER MECÁNICO (VISITOR)
+=======================================================
+
+Menú Principal:
+1. Registrar un nuevo vehículo (Bus, Uber o Motocicleta)
+2. Atender vehículo en Estación de Servicio (por placa)
+3. Atender vehículo en Taller Mecánico (por placa)
+4. Atender toda la flota en Estación de Servicio
+5. Atender toda la flota en Taller Mecánico
+6. Consultar vehículos registrados
+7. Registrar nuevo tipo de llanta en el taller
+0. Salir
+Seleccione una opción: 
+Tipo de vehículo:
+1. Bus
+2. Uber
+3. Motocicleta
+Seleccione tipo: Ingrese la placa: Ingrese la capacidad del tanque (galones): Ingrese el combustible actual (galones): Opciones de llanta registradas para Bus:
+  1. Rueda Radial de Carga (Rin 22.5) ($1,400,000.00 c/u)
+  2. Rueda Artillera Reforzada (Rin 22.5) ($1,650,000.00 c/u)
+Seleccione la llanta (1 - 2): ¿Es un bus articulado? (S/N): Ingrese la cantidad de ruedas desgastadas: -------------------------------------------------------
+Vehículo registrado:
+  Tipo               : Bus
+  Placa              : BUS777
+  Detalle técnico    : Bus articulado
+  Combustible        : 20.00 / 60.00 gal
+  Ruedas desgastadas : 2 / 10
+  Llanta equipada    : Rueda Artillera Reforzada (Rin 22.5) ($1,650,000.00)
+-------------------------------------------------------
+
+Menú Principal:
+1. Registrar un nuevo vehículo (Bus, Uber o Motocicleta)
+2. Atender vehículo en Estación de Servicio (por placa)
+3. Atender vehículo en Taller Mecánico (por placa)
+4. Atender toda la flota en Estación de Servicio
+5. Atender toda la flota en Taller Mecánico
+6. Consultar vehículos registrados
+7. Registrar nuevo tipo de llanta en el taller
+0. Salir
+Seleccione una opción: 
+Tipo de vehículo:
+1. Bus
+2. Uber
+3. Motocicleta
+Seleccione tipo: Ingrese la placa: Ingrese la capacidad del tanque (galones): Ingrese el combustible actual (galones): Opciones de llanta registradas para Uber:
+  1. Rueda Urbana Automovil (Rin 15) ($350,000.00 c/u)
+  2. Rueda Todo Clima Baja Friccion (Rin 16) ($420,000.00 c/u)
+Seleccione la llanta (1 - 2): ¿Cuenta con motorización híbrida? (S/N): Ingrese la cantidad de ruedas desgastadas: -------------------------------------------------------
+Vehículo registrado:
+  Tipo               : Uber
+  Placa              : UBR101
+  Detalle técnico    : Motorización híbrida
+  Combustible        : 4.00 / 12.00 gal
+  Ruedas desgastadas : 1 / 4
+  Llanta equipada    : Rueda Urbana Automovil (Rin 15) ($350,000.00)
+-------------------------------------------------------
+
+Menú Principal:
+1. Registrar un nuevo vehículo (Bus, Uber o Motocicleta)
+2. Atender vehículo en Estación de Servicio (por placa)
+3. Atender vehículo en Taller Mecánico (por placa)
+4. Atender toda la flota en Estación de Servicio
+5. Atender toda la flota en Taller Mecánico
+6. Consultar vehículos registrados
+7. Registrar nuevo tipo de llanta en el taller
+0. Salir
+Seleccione una opción: 
+Tipo de vehículo:
+1. Bus
+2. Uber
+3. Motocicleta
+Seleccione tipo: Ingrese la placa: Ingrese la capacidad del tanque (galones): Ingrese el combustible actual (galones): Opciones de llanta registradas para Motocicleta:
+  1. Rueda Pistera de Motocicleta (Rin 17) ($220,000.00 c/u)
+  2. Rueda Touring Tubeless (Rin 18) ($260,000.00 c/u)
+Seleccione la llanta (1 - 2): Ingrese el cilindraje en cc (ej. 250): Ingrese la cantidad de ruedas desgastadas: -------------------------------------------------------
+Vehículo registrado:
+  Tipo               : Motocicleta
+  Placa              : MOT303
+  Detalle técnico    : 300 cc
+  Combustible        : 1.50 / 4.00 gal
+  Ruedas desgastadas : 1 / 2
+  Llanta equipada    : Rueda Pistera de Motocicleta (Rin 17) ($220,000.00)
+-------------------------------------------------------
+
+Menú Principal:
+1. Registrar un nuevo vehículo (Bus, Uber o Motocicleta)
+2. Atender vehículo en Estación de Servicio (por placa)
+3. Atender vehículo en Taller Mecánico (por placa)
+4. Atender toda la flota en Estación de Servicio
+5. Atender toda la flota en Taller Mecánico
+6. Consultar vehículos registrados
+7. Registrar nuevo tipo de llanta en el taller
+0. Salir
+Seleccione una opción: -------------------------------------------------------
+Resultado por lotes (3 vehículo(s)):
+-------------------------------------------------------
+  Servicio           : Estación de Servicio
+  Vehículo           : Bus (BUS777)
+  Estado             : Atendido
+  Combustible        : ACPM Diésel Euro VI Ultra Bajo Azufre
+  Galones cargados   : 40.00 gal
+  Precio por galón   : $12,800.00
+  Total facturado    : $512,000.00
+-------------------------------------------------------
+  Servicio           : Estación de Servicio
+  Vehículo           : Uber (UBR101)
+  Estado             : Atendido
+  Combustible        : Gasolina Extra 95 Octanos
+  Galones cargados   : 8.00 gal
+  Precio por galón   : $19,500.00
+  Total facturado    : $156,000.00
+-------------------------------------------------------
+  Servicio           : Estación de Servicio
+  Vehículo           : Motocicleta (MOT303)
+  Estado             : Atendido
+  Combustible        : Gasolina Extra 95 Octanos
+  Galones cargados   : 2.50 gal
+  Precio por galón   : $19,500.00
+  Total facturado    : $48,750.00
+-------------------------------------------------------
+  Total consolidado: $716,750.00
+-------------------------------------------------------
+
+Menú Principal:
+1. Registrar un nuevo vehículo (Bus, Uber o Motocicleta)
+2. Atender vehículo en Estación de Servicio (por placa)
+3. Atender vehículo en Taller Mecánico (por placa)
+4. Atender toda la flota en Estación de Servicio
+5. Atender toda la flota en Taller Mecánico
+6. Consultar vehículos registrados
+7. Registrar nuevo tipo de llanta en el taller
+0. Salir
+Seleccione una opción: -------------------------------------------------------
+Resultado por lotes (3 vehículo(s)):
+-------------------------------------------------------
+  Servicio           : Taller Mecánico
+  Vehículo           : Bus (BUS777)
+  Estado             : Atendido
+  Pieza vendida      : Rueda Artillera Reforzada (Rin 22.5)
+  Ruedas instaladas  : 2 unidad(es)
+  Precio unitario    : $1,650,000.00
+  Servicio técnico   : Calibración neumática de articulación
+  Tarifa técnica     : $210,000.00
+  Total facturado    : $3,510,000.00
+-------------------------------------------------------
+  Servicio           : Taller Mecánico
+  Vehículo           : Uber (UBR101)
+  Estado             : Atendido
+  Pieza vendida      : Rueda Urbana Automovil (Rin 15)
+  Ruedas instaladas  : 1 unidad(es)
+  Precio unitario    : $350,000.00
+  Servicio técnico   : Alineación y diagnóstico de freno regenerativo
+  Tarifa técnica     : $135,000.00
+  Total facturado    : $485,000.00
+-------------------------------------------------------
+  Servicio           : Taller Mecánico
+  Vehículo           : Motocicleta (MOT303)
+  Estado             : Atendido
+  Pieza vendida      : Rueda Pistera de Motocicleta (Rin 17)
+  Ruedas instaladas  : 1 unidad(es)
+  Precio unitario    : $220,000.00
+  Servicio técnico   : Balanceo dinámico deportivo
+  Tarifa técnica     : $75,000.00
+  Total facturado    : $295,000.00
+-------------------------------------------------------
+  Total consolidado: $4,290,000.00
+-------------------------------------------------------
+
+Menú Principal:
+1. Registrar un nuevo vehículo (Bus, Uber o Motocicleta)
+2. Atender vehículo en Estación de Servicio (por placa)
+3. Atender vehículo en Taller Mecánico (por placa)
+4. Atender toda la flota en Estación de Servicio
+5. Atender toda la flota en Taller Mecánico
+6. Consultar vehículos registrados
+7. Registrar nuevo tipo de llanta en el taller
+0. Salir
+Seleccione una opción: -------------------------------------------------------
+Flota registrada (3 vehículo(s)):
+  [1]
+  Tipo               : Bus
+  Placa              : BUS777
+  Detalle técnico    : Bus articulado
+  Combustible        : 60.00 / 60.00 gal
+  Ruedas desgastadas : 0 / 10
+  Llanta equipada    : Rueda Artillera Reforzada (Rin 22.5) ($1,650,000.00)
+-------------------------------------------------------
+  [2]
+  Tipo               : Uber
+  Placa              : UBR101
+  Detalle técnico    : Motorización híbrida
+  Combustible        : 12.00 / 12.00 gal
+  Ruedas desgastadas : 0 / 4
+  Llanta equipada    : Rueda Urbana Automovil (Rin 15) ($350,000.00)
+-------------------------------------------------------
+  [3]
+  Tipo               : Motocicleta
+  Placa              : MOT303
+  Detalle técnico    : 300 cc
+  Combustible        : 4.00 / 4.00 gal
+  Ruedas desgastadas : 0 / 2
+  Llanta equipada    : Rueda Pistera de Motocicleta (Rin 17) ($220,000.00)
+-------------------------------------------------------
+
+Menú Principal:
+1. Registrar un nuevo vehículo (Bus, Uber o Motocicleta)
+2. Atender vehículo en Estación de Servicio (por placa)
+3. Atender vehículo en Taller Mecánico (por placa)
+4. Atender toda la flota en Estación de Servicio
+5. Atender toda la flota en Taller Mecánico
+6. Consultar vehículos registrados
+7. Registrar nuevo tipo de llanta en el taller
+0. Salir
+Seleccione una opción: Finalizando programa...
+\end{lstlisting}
+
+\subsection{Código del modelo}
+
+Las clases e interfaces restantes implementan la jerarquía de vehículos, los visitantes, las estructuras de datos y la vista de consola.
+
+\lstinputlisting[caption={Clase \texttt{ConfigLoader} (Cargador de configuración)}]{Visitor/src/main/java/co/edu/udistrital/visitor/ConfigLoader.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IVehicleVisitor} (Visitante)}]{Visitor/src/main/java/co/edu/udistrital/visitor/model/IVehicleVisitor.java}
+
+\lstinputlisting[caption={Clase \texttt{GasStationVisitor} (Visitante concreto)}]{Visitor/src/main/java/co/edu/udistrital/visitor/model/GasStationVisitor.java}
+
+\lstinputlisting[caption={Clase \texttt{MechanicWorkshopVisitor} (Visitante concreto)}]{Visitor/src/main/java/co/edu/udistrital/visitor/model/MechanicWorkshopVisitor.java}
+
+\lstinputlisting[caption={Clase \texttt{Vehicle} (Elemento abstracto)}]{Visitor/src/main/java/co/edu/udistrital/visitor/model/Vehicle.java}
+
+\lstinputlisting[caption={Clase \texttt{Bus} (Elemento concreto)}]{Visitor/src/main/java/co/edu/udistrital/visitor/model/Bus.java}
+
+\lstinputlisting[caption={Clase \texttt{Uber} (Elemento concreto)}]{Visitor/src/main/java/co/edu/udistrital/visitor/model/Uber.java}
+
+\lstinputlisting[caption={Clase \texttt{Motorcycle} (Elemento concreto)}]{Visitor/src/main/java/co/edu/udistrital/visitor/model/Motorcycle.java}
+
+\lstinputlisting[caption={Clase \texttt{ServiceCenterFleet} (Estructura de objetos)}]{Visitor/src/main/java/co/edu/udistrital/visitor/model/ServiceCenterFleet.java}
+
+\lstinputlisting[caption={Clase \texttt{WheelRegistry} (Catálogo de llantas)}]{Visitor/src/main/java/co/edu/udistrital/visitor/model/WheelRegistry.java}
+
+\lstinputlisting[caption={Registro \texttt{WheelSpec} (Objeto de valor)}]{Visitor/src/main/java/co/edu/udistrital/visitor/model/WheelSpec.java}
+
+\lstinputlisting[caption={Registro \texttt{VehicleSnapshot} (Instantánea de vehículo)}]{Visitor/src/main/java/co/edu/udistrital/visitor/model/VehicleSnapshot.java}
+
+\lstinputlisting[caption={Registro \texttt{ServiceReceipt} (Comprobante de servicio)}]{Visitor/src/main/java/co/edu/udistrital/visitor/model/ServiceReceipt.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IVisitorView} (Interfaz de vista)}]{Visitor/src/main/java/co/edu/udistrital/visitor/view/IVisitorView.java}
+
+\lstinputlisting[caption={Clase \texttt{VisitorConsoleView} (Vista de consola)}]{Visitor/src/main/java/co/edu/udistrital/visitor/view/VisitorConsoleView.java}
+
+\lstinputlisting[caption={Clase \texttt{VisitorConsoleMenu} (Menú de consola)}]{Visitor/src/main/java/co/edu/udistrital/visitor/view/VisitorConsoleMenu.java}

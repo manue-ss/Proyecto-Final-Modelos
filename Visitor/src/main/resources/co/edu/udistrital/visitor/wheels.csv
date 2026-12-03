@@ -1,0 +1,7 @@
+# Catálogo inicial de llantas: tipo;nombre;precio
+Bus;Rueda Radial de Carga (Rin 22.5);1400000.0
+Bus;Rueda Artillera Reforzada (Rin 22.5);1650000.0
+Uber;Rueda Urbana Automovil (Rin 15);350000.0
+Uber;Rueda Todo Clima Baja Friccion (Rin 16);420000.0
+Motorcycle;Rueda Pistera de Motocicleta (Rin 17);220000.0
+Motorcycle;Rueda Touring Tubeless (Rin 18);260000.0

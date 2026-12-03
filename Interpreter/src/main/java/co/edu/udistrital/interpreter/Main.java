@@ -1,34 +1,101 @@
-// Archivo: Main.java | Paquete: co.edu.udistrital.interpreter
 package co.edu.udistrital.interpreter;
 
+import co.edu.udistrital.interpreter.controller.Client;
+import co.edu.udistrital.interpreter.model.BooleanRuleParser;
+import co.edu.udistrital.interpreter.model.IRuleParser;
+import co.edu.udistrital.interpreter.model.IStationValidator;
+import co.edu.udistrital.interpreter.model.StationValidator;
+import co.edu.udistrital.interpreter.view.ConsoleInterpreterView;
+import co.edu.udistrital.interpreter.view.ConsoleMenu;
+import co.edu.udistrital.interpreter.view.IInterpreterView;
+import co.edu.udistrital.io.view.IIn;
+import co.edu.udistrital.io.view.IOFactory;
+import co.edu.udistrital.io.view.IOut;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.Properties;
+
 /**
- * Punto de entrada interno de verificación (package-private) que comprueba
- * la activación de la fachada pública ClientInterpreter y sus trazas de control por consola.
+ * Punto de entrada y raíz de composición que carga la configuración inicial,
+ * ensambla las capas del patrón Interpreter y lanza el menú de consola.
  */
-class Main {
+public class Main {
 
+    private static final String CONFIG_RESOURCE
+            = "/co/edu/udistrital/interpreter/config.properties";
+
+    private Main() {
+    }
+
+    /**
+     * Inicia la aplicación de consola del módulo Interpreter.
+     *
+     * @param args argumentos de línea de comandos
+     */
     public static void main(String[] args) {
-        ClientInterpreter facade = new ClientInterpreter();
+        new Main().launch();
+    }
 
-        facade.getActivePolicy();
-        facade.createTravelContext("TULLAVE-101", "Portal Norte", "ZONA_NORTE", "HORA_VALLE", "DIA_FESTIVO");
-        facade.createTravelContext("TULLAVE-102", "Restrepo", "ZONA_SUR", "HORA_PICO", "DIA_FESTIVO");
+    private void launch() {
+        Properties config = loadConfig();
+        String validatorId = requireProperty(config, "validator.id");
+        String policyName = requireProperty(config, "validator.policy.name");
+        String policyRule = requireProperty(config, "validator.policy.rule");
 
-        facade.validateRegisteredTrip("TULLAVE-101");
-        facade.validateRegisteredTrip("TULLAVE-102");
+        IOFactory ioFactory = new IOFactory();
+        IIn in = ioFactory.consoleIn();
+        IOut out = ioFactory.consoleOut();
 
-        facade.updatePolicy(
-                "Corredor Sur-Centro en Hora Valle",
-                "(ZONA_SUR OR ZONA_CENTRO) AND HORA_VALLE AND NOT DIA_FESTIVO"
+        IRuleParser parser = new BooleanRuleParser();
+        IStationValidator validator = new StationValidator(
+                validatorId,
+                policyName,
+                policyRule,
+                parser
         );
-        facade.validateTrip("TULLAVE-201", "Museo Nacional", "ZONA_CENTRO", "HORA_VALLE", "DIA_HABIL");
-        facade.interpretCustomRule(
-                "HORA_NOCTURNA OR FIN_DE_SEMANA",
-                "TULLAVE-301",
-                "Banderas",
-                "ZONA_OCCIDENTE",
-                "HORA_NOCTURNA",
-                "DIA_HABIL"
-        );
+        IInterpreterView view = new ConsoleInterpreterView(out);
+
+        Client client = new Client(validator, view);
+        ConsoleMenu menu = new ConsoleMenu(client, in, out);
+        menu.start();
+    }
+
+    private Properties loadConfig() {
+        Properties properties = new Properties();
+        try (InputStream stream = Main.class.getResourceAsStream(
+                CONFIG_RESOURCE)) {
+            if (stream == null) {
+                throw new IllegalStateException(
+                        "No se encontró el archivo de configuración: "
+                        + CONFIG_RESOURCE
+                );
+            }
+            try (InputStreamReader reader = new InputStreamReader(
+                    stream,
+                    StandardCharsets.UTF_8)) {
+                properties.load(reader);
+            }
+        }
+        catch (IOException e) {
+            throw new IllegalStateException(
+                    "No fue posible leer la configuración inicial.",
+                    e
+            );
+        }
+        return properties;
+    }
+
+    private String requireProperty(Properties properties, String key) {
+        String value = properties.getProperty(key);
+        if (value == null || value.trim().isEmpty()) {
+            throw new IllegalStateException(
+                    "Falta la propiedad obligatoria '" + key
+                    + "' en la configuración."
+            );
+        }
+        return value.trim();
     }
 }

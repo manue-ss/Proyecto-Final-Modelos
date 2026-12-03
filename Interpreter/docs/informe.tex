@@ -1,0 +1,276 @@
+\section{Patrón de Comportamiento: Interpreter}
+\label{sec:patron_interpreter}
+
+\subsection{Situación problema}
+
+Las estaciones de un sistema de transporte público validan las tarjetas de los usuarios antes de liberar cada torniquete. Cada viaje incluye atributos operativos como la zona tarifaria, la franja horaria y el tipo de día del desplazamiento. Los operadores de movilidad modifican estas condiciones de acceso según la demanda horaria, las jornadas festivas o las contingencias en ruta. Cada política combina condiciones simples con negaciones, conjunciones y disyunciones para autorizar o bloquear el paso en la estación.
+
+\subsection{Pregunta problema}
+
+¿Cómo evalúa el sistema de validación reglas de acceso variables escritas como expresiones lógicas sin modificar ni recompilar los componentes centrales?
+
+\subsection{Solución mediante el patrón Interpreter}
+
+El patrón Interpreter define una gramática booleana sencilla y representa cada operador o condición como una expresión independiente. Un analizador sintáctico traduce la regla textual recibida en un árbol de expresiones compuestas jerárquicas y hojas terminales atómicas. Cada hoja terminal verifica si el contexto actual del viaje contiene un atributo específico de zona, horario o día. Los nodos no terminales combinan los dictámenes booleanos de sus subexpresiones mediante operaciones lógicas de conjunción, disyunción o negación en memoria. La raíz del árbol interpreta cualquier viaje sin alterar las clases existentes cuando los operadores cambian la política tarifaria vigente.
+
+\subsection{Diagrama de clases}
+
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Interpreter/docs/DiagramaInterpreter.png}
+  \caption{Diagrama de clases del patrón Interpreter}
+  \label{fig:diagrama_interpreter}
+\end{figure}
+
+El diagrama muestra la jerarquía recursiva de expresiones booleanas junto al analizador sintáctico y al contexto de viaje del dominio. El controlador coordina el validador de estación y la vista de salida mediante interfaces que desacoplan las capas del sistema.
+
+\subsection{Rol de las clases en el código y el diagrama}
+
+Las clases \texttt{RuleToken} y \texttt{BooleanRuleParser} aplican responsabilidad única al separar la validación léxica de la construcción sintáctica del árbol booleano. La interfaz \texttt{IAccessExpression} cumple abierto-cerrado al admitir nuevos operadores sin alterar las implementaciones \texttt{TerminalTokenExpression}, \texttt{AndExpression}, \texttt{OrExpression} o \texttt{NotExpression}. Las clases \texttt{Client} y \texttt{StationValidator} aplican inversión y segregación mediante contratos explícitos en \texttt{IStationValidator}, \texttt{IInterpreterView} e \texttt{IRuleParser}.
+
+\begin{itemize}
+  \item \textbf{Punto de entrada (Main)}: Carga las propiedades iniciales de \texttt{config.properties}, instancia los componentes de entrada, salida, análisis, validación y presentación, y ejecuta el menú interactivo.
+  \item \textbf{Cliente (Client)}: Recibe solicitudes de la interfaz de usuario, invoca las operaciones de \texttt{IStationValidator} y envía los resultados o errores hacia \texttt{IInterpreterView}.
+  \item \textbf{Expresión abstracta (IAccessExpression)}: Declara la operación común de interpretación booleana sobre un \texttt{TravelContext} y la generación de su representación gramatical canónica.
+  \item \textbf{Expresión terminal (TerminalTokenExpression)}: Envuelve un \texttt{RuleToken} individual y comprueba durante la interpretación si ese token aparece dentro del \texttt{TravelContext} evaluado.
+  \item \textbf{Expresión no terminal (AndExpression)}: Combina dos subexpresiones \texttt{IAccessExpression} mediante conjunción lógica y formatea ambos operandos entre paréntesis con el operador \texttt{AND}.
+  \item \textbf{Expresión no terminal (OrExpression)}: Combina dos subexpresiones \texttt{IAccessExpression} mediante disyunción lógica y formatea ambos operandos entre paréntesis con el operador \texttt{OR}.
+  \item \textbf{Expresión no terminal (NotExpression)}: Niega el resultado booleano de una subexpresión \texttt{IAccessExpression} y produce su cadena canónica anteponiendo el operador \texttt{NOT}.
+  \item \textbf{Contexto (TravelContext)}: Registro inmutable que normaliza el código de tarjeta, estación, zona, franja y día de un viaje para consultar sus tokens activos.
+  \item \textbf{Token léxico (RuleToken)}: Registro interno del paquete que centraliza las constantes de operadores reservados y valida caracteres alfanuméricos permitidos en los identificadores terminales.
+  \item \textbf{Contrato de analizador (IRuleParser)}: Define la firma para transformar una regla booleana en texto en un árbol ejecutable de \texttt{IAccessExpression}.
+  \item \textbf{Analizador sintáctico (BooleanRuleParser)}: Tokeniza reglas booleanas textuales y construye el árbol sintáctico por descenso recursivo respetando la precedencia entre \texttt{NOT}, \texttt{AND}, \texttt{OR} y paréntesis.
+  \item \textbf{Contrato de servicio (IStationValidator)}: Expone las operaciones de gestión de políticas, registro de viajes y evaluación de acceso frente a la política activa o personalizada.
+  \item \textbf{Servicio de dominio (StationValidator)}: Administra la política activa compilada, guarda el mapa de viajes registrados y ejecuta la interpretación de contextos registrados, puntuales o libres.
+  \item \textbf{DTO de política (PolicySnapshot)}: Registro inmutable que transporta el identificador del validador, el nombre de la política y la gramática canónica del árbol activo.
+  \item \textbf{DTO de evaluación (EvaluationResult)}: Registro inmutable que agrupa una \texttt{PolicySnapshot}, un \texttt{TravelContext} evaluado y el dictamen booleano de autorización.
+  \item \textbf{DTO de evaluación libre (CustomEvaluation)}: Registro inmutable que encapsula la gramática canónica, el \texttt{TravelContext} analizado y el resultado de una regla personalizada.
+  \item \textbf{Contrato de vista (IInterpreterView)}: Declara los métodos de presentación para políticas, registros de viaje, listas, dictámenes de evaluación y mensajes de error.
+  \item \textbf{Vista de consola (ConsoleInterpreterView)}: Formatea los reportes del dominio en español y delega la escritura real en la abstracción externa \texttt{IOut}.
+  \item \textbf{Menú interactivo (ConsoleMenu)}: Muestra las opciones numéricas mediante sus registros internos \texttt{MenuOption} y \texttt{TripInput}, lee entradas con \texttt{IIn} y llama a \texttt{Client}.
+\end{itemize}
+
+\subsection{Clases principales y ejecución general}
+
+El punto de entrada \texttt{Main} carga la configuración inicial, instancia las dependencias concretas del módulo y arranca el menú \texttt{ConsoleMenu}. La clase \texttt{Client} consume únicamente las interfaces \texttt{IStationValidator} e \texttt{IInterpreterView}, de modo que desconoce el parser y los nodos booleanos concretos. Cuando el usuario elige una operación, \texttt{ConsoleMenu} captura los datos con \texttt{IIn} y delega la ejecución al método correspondiente en \texttt{Client}. Luego \texttt{Client} ejecuta la llamada sobre \texttt{IStationValidator} dentro de un bloque controlado que captura excepciones de dominio y notifica a \texttt{IInterpreterView}. Este flujo desacoplado mantiene la lógica gramatical dentro del modelo y deja toda interacción textual en la capa de vista.
+
+\lstinputlisting[caption={Clase \texttt{Main} (Punto de entrada)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/Main.java}
+
+\lstinputlisting[caption={Clase \texttt{Client} (Cliente)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/controller/Client.java}
+
+\subsection{Salida del programa}
+
+La ejecución consulta la política inicial, registra dos viajes de prueba y evalúa ambos contextos frente al árbol booleano activo del validador. Después actualiza la política a una regla nocturna, reevalúa la tarjeta denegada y comprueba la interpretación de una expresión personalizada sin guardarla.
+
+\begin{lstlisting}[language={}, ndkeywords={}, numbers=none, caption={Salida de consola del patrón Interpreter}]
+=======================================================
+   VALIDADOR DINÁMICO DE ESTACIONES (INTERPRETER)
+=======================================================
+
+Menú Principal:
+1. Consultar política tarifaria activa
+2. Actualizar política del validador
+3. Registrar contexto de viaje
+4. Validar viaje registrado por tarjeta
+5. Validar todos los viajes registrados
+6. Validar viaje ad-hoc con política activa
+7. Interpretar regla booleana personalizada
+8. Listar viajes registrados
+0. Salir
+Seleccione una opción: -------------------------------------------------------
+[POLÍTICA TARIFARIA ACTIVA]
+  Validador           : VAL-EST-01
+  Nombre de Política  : Política Base Zona Norte / No Festivo
+  Gramática Canónica  : ((ZONA_NORTE AND HORA_VALLE) OR (NOT DIA_FESTIVO))
+-------------------------------------------------------
+
+Menú Principal:
+1. Consultar política tarifaria activa
+2. Actualizar política del validador
+3. Registrar contexto de viaje
+4. Validar viaje registrado por tarjeta
+5. Validar todos los viajes registrados
+6. Validar viaje ad-hoc con política activa
+7. Interpretar regla booleana personalizada
+8. Listar viajes registrados
+0. Salir
+Seleccione una opción: Ingrese el código de la tarjeta (ej. TULLAVE-101): Ingrese el nombre de la estación (ej. Portal Norte): Ingrese la zona tarifaria (ej. ZONA_NORTE, ZONA_SUR, ZONA_CENTRO): Ingrese la franja horaria (ej. HORA_VALLE, HORA_PICO, HORA_NOCTURNA): Ingrese el tipo de día (ej. DIA_HABIL, DIA_FESTIVO, FIN_DE_SEMANA): -------------------------------------------------------
+[VIAJE REGISTRADO]
+  Tarjeta             : TULLAVE-101
+  Estación            : Portal Norte
+  Zona Tarifaria      : ZONA_NORTE
+  Franja Horaria      : HORA_VALLE
+  Tipo de Día         : DIA_HABIL
+-------------------------------------------------------
+
+Menú Principal:
+1. Consultar política tarifaria activa
+2. Actualizar política del validador
+3. Registrar contexto de viaje
+4. Validar viaje registrado por tarjeta
+5. Validar todos los viajes registrados
+6. Validar viaje ad-hoc con política activa
+7. Interpretar regla booleana personalizada
+8. Listar viajes registrados
+0. Salir
+Seleccione una opción: Ingrese el código de la tarjeta (ej. TULLAVE-101): Ingrese el nombre de la estación (ej. Portal Norte): Ingrese la zona tarifaria (ej. ZONA_NORTE, ZONA_SUR, ZONA_CENTRO): Ingrese la franja horaria (ej. HORA_VALLE, HORA_PICO, HORA_NOCTURNA): Ingrese el tipo de día (ej. DIA_HABIL, DIA_FESTIVO, FIN_DE_SEMANA): -------------------------------------------------------
+[VIAJE REGISTRADO]
+  Tarjeta             : TULLAVE-202
+  Estación            : Portal Sur
+  Zona Tarifaria      : ZONA_SUR
+  Franja Horaria      : HORA_PICO
+  Tipo de Día         : DIA_FESTIVO
+-------------------------------------------------------
+
+Menú Principal:
+1. Consultar política tarifaria activa
+2. Actualizar política del validador
+3. Registrar contexto de viaje
+4. Validar viaje registrado por tarjeta
+5. Validar todos los viajes registrados
+6. Validar viaje ad-hoc con política activa
+7. Interpretar regla booleana personalizada
+8. Listar viajes registrados
+0. Salir
+Seleccione una opción: -------------------------------------------------------
+[CONTEXTO DEL VIAJE]
+  Tarjeta             : TULLAVE-101
+  Estación            : Portal Norte
+  Zona Tarifaria      : ZONA_NORTE
+  Franja Horaria      : HORA_VALLE
+  Tipo de Día         : DIA_HABIL
+[RESULTADO DE INTERPRETACIÓN]
+  Validador           : VAL-EST-01
+  Política Activa     : Política Base Zona Norte / No Festivo
+  Árbol AST Evaluado  : ((ZONA_NORTE AND HORA_VALLE) OR (NOT DIA_FESTIVO))
+  Dictamen Final      : ACCESO AUTORIZADO (Torniquete Liberado)
+-------------------------------------------------------
+-------------------------------------------------------
+[CONTEXTO DEL VIAJE]
+  Tarjeta             : TULLAVE-202
+  Estación            : Portal Sur
+  Zona Tarifaria      : ZONA_SUR
+  Franja Horaria      : HORA_PICO
+  Tipo de Día         : DIA_FESTIVO
+[RESULTADO DE INTERPRETACIÓN]
+  Validador           : VAL-EST-01
+  Política Activa     : Política Base Zona Norte / No Festivo
+  Árbol AST Evaluado  : ((ZONA_NORTE AND HORA_VALLE) OR (NOT DIA_FESTIVO))
+  Dictamen Final      : ACCESO DENEGADO (Torniquete Bloqueado)
+-------------------------------------------------------
+
+Menú Principal:
+1. Consultar política tarifaria activa
+2. Actualizar política del validador
+3. Registrar contexto de viaje
+4. Validar viaje registrado por tarjeta
+5. Validar todos los viajes registrados
+6. Validar viaje ad-hoc con política activa
+7. Interpretar regla booleana personalizada
+8. Listar viajes registrados
+0. Salir
+Seleccione una opción: Ingrese el nombre de la nueva política tarifaria: Operadores permitidos: AND, OR, NOT y paréntesis ( ).
+Ingrese la regla booleana: -------------------------------------------------------
+[POLÍTICA ACTUALIZADA]
+  Validador           : VAL-EST-01
+  Nombre de Política  : Acceso Nocturno Sur
+  Gramática Canónica  : (ZONA_SUR AND (NOT HORA_VALLE))
+-------------------------------------------------------
+
+Menú Principal:
+1. Consultar política tarifaria activa
+2. Actualizar política del validador
+3. Registrar contexto de viaje
+4. Validar viaje registrado por tarjeta
+5. Validar todos los viajes registrados
+6. Validar viaje ad-hoc con política activa
+7. Interpretar regla booleana personalizada
+8. Listar viajes registrados
+0. Salir
+Seleccione una opción: Ingrese el código de la tarjeta a validar: -------------------------------------------------------
+[CONTEXTO DEL VIAJE]
+  Tarjeta             : TULLAVE-202
+  Estación            : Portal Sur
+  Zona Tarifaria      : ZONA_SUR
+  Franja Horaria      : HORA_PICO
+  Tipo de Día         : DIA_FESTIVO
+[RESULTADO DE INTERPRETACIÓN]
+  Validador           : VAL-EST-01
+  Política Activa     : Acceso Nocturno Sur
+  Árbol AST Evaluado  : (ZONA_SUR AND (NOT HORA_VALLE))
+  Dictamen Final      : ACCESO AUTORIZADO (Torniquete Liberado)
+-------------------------------------------------------
+
+Menú Principal:
+1. Consultar política tarifaria activa
+2. Actualizar política del validador
+3. Registrar contexto de viaje
+4. Validar viaje registrado por tarjeta
+5. Validar todos los viajes registrados
+6. Validar viaje ad-hoc con política activa
+7. Interpretar regla booleana personalizada
+8. Listar viajes registrados
+0. Salir
+Seleccione una opción: Operadores permitidos: AND, OR, NOT y paréntesis ( ).
+Ingrese la regla booleana personalizada: Ingrese el código de la tarjeta (ej. TULLAVE-101): Ingrese el nombre de la estación (ej. Portal Norte): Ingrese la zona tarifaria (ej. ZONA_NORTE, ZONA_SUR, ZONA_CENTRO): Ingrese la franja horaria (ej. HORA_VALLE, HORA_PICO, HORA_NOCTURNA): Ingrese el tipo de día (ej. DIA_HABIL, DIA_FESTIVO, FIN_DE_SEMANA): -------------------------------------------------------
+[CONTEXTO DEL VIAJE]
+  Tarjeta             : TULLAVE-303
+  Estación            : Museo Nacional
+  Zona Tarifaria      : ZONA_CENTRO
+  Franja Horaria      : HORA_PICO
+  Tipo de Día         : DIA_HABIL
+[EVALUACIÓN DE REGLA PERSONALIZADA]
+  Árbol AST Evaluado  : ((ZONA_CENTRO OR ZONA_NORTE) AND HORA_PICO)
+  Dictamen Final      : ACCESO AUTORIZADO (Torniquete Liberado)
+-------------------------------------------------------
+
+Menú Principal:
+1. Consultar política tarifaria activa
+2. Actualizar política del validador
+3. Registrar contexto de viaje
+4. Validar viaje registrado por tarjeta
+5. Validar todos los viajes registrados
+6. Validar viaje ad-hoc con política activa
+7. Interpretar regla booleana personalizada
+8. Listar viajes registrados
+0. Salir
+Seleccione una opción: Finalizando programa...
+\end{lstlisting}
+
+\subsection{Código del modelo}
+
+Las siguientes clases, interfaces y registros implementan la gramática booleana, el analizador sintáctico, los datos de contexto y la vista.
+
+\lstinputlisting[caption={Interfaz \texttt{IAccessExpression} (Expresión abstracta)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/model/IAccessExpression.java}
+
+\lstinputlisting[caption={Clase \texttt{TerminalTokenExpression} (Expresión terminal)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/model/TerminalTokenExpression.java}
+
+\lstinputlisting[caption={Clase \texttt{AndExpression} (Expresión no terminal)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/model/AndExpression.java}
+
+\lstinputlisting[caption={Clase \texttt{OrExpression} (Expresión no terminal)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/model/OrExpression.java}
+
+\lstinputlisting[caption={Clase \texttt{NotExpression} (Expresión no terminal)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/model/NotExpression.java}
+
+\lstinputlisting[caption={Registro \texttt{TravelContext} (Contexto)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/model/TravelContext.java}
+
+\lstinputlisting[caption={Registro \texttt{RuleToken} (Token léxico)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/model/RuleToken.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IRuleParser} (Contrato de analizador)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/model/IRuleParser.java}
+
+\lstinputlisting[caption={Clase \texttt{BooleanRuleParser} (Analizador sintáctico)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/model/BooleanRuleParser.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IStationValidator} (Contrato de servicio)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/model/IStationValidator.java}
+
+\lstinputlisting[caption={Clase \texttt{StationValidator} (Servicio de dominio)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/model/StationValidator.java}
+
+\lstinputlisting[caption={Registro \texttt{PolicySnapshot} (DTO de política)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/model/PolicySnapshot.java}
+
+\lstinputlisting[caption={Registro \texttt{EvaluationResult} (DTO de evaluación)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/model/EvaluationResult.java}
+
+\lstinputlisting[caption={Registro \texttt{CustomEvaluation} (DTO de evaluación libre)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/model/CustomEvaluation.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IInterpreterView} (Contrato de vista)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/view/IInterpreterView.java}
+
+\lstinputlisting[caption={Clase \texttt{ConsoleInterpreterView} (Vista de consola)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/view/ConsoleInterpreterView.java}
+
+\lstinputlisting[caption={Clase \texttt{ConsoleMenu} (Menú interactivo)}]{Interpreter/src/main/java/co/edu/udistrital/interpreter/view/ConsoleMenu.java}
