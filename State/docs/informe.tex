@@ -1,0 +1,321 @@
+\section{Patrón de Comportamiento: State}
+\label{sec:patron_state}
+
+\subsection{Situación problema}
+Una máquina expendedora de tarjetas en estación debe responder de forma distinta según su estado operativo actual: cuando está \texttt{OPERATIVA} vende tarjetas y descuenta stock; cuando está \texttt{SIN\_TARJETAS} rechaza compras hasta que se repone inventario; y cuando está \texttt{EN\_MANTENIMIENTO} bloquea ventas y reposiciones estándar hasta ser reactivada. Resolver estas transiciones mediante condicionales encadenados dentro de la máquina vuelve el código rígido y difícil de extender.
+
+\subsection{Pregunta problema}
+¿Cómo puede una máquina expendedora de tarjetas variar su comportamiento ante compras, reposiciones y mantenimiento según su estado operativo y gestionar sus transiciones sin condicionales rígidos en el contexto?
+
+\subsection{Solución mediante el patrón State}
+El patrón State resuelve este problema haciendo que \texttt{CardVendingMachine} delegue cada acción (\texttt{buyCard()}, \texttt{refillCards(int)} y \texttt{toggleMaintenance()}) a su \texttt{MachineState} actual (\texttt{OperationalState}, \texttt{OutOfCardsState} y \texttt{MaintenanceState}) y administre las transiciones entre estados de forma encapsulada. El módulo utiliza el delimitador \texttt{"|"} y delega la entrada/salida y el formateo de consola a \texttt{CommonIO} y \texttt{LineBreakFormatter}.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{State/docs/State_p.drawio.png}
+  \caption{Diagrama de clases del patrón State}
+  \label{fig:diagrama_state}
+\end{figure}
+El diagrama presenta la estructura del módulo \texttt{co.edu.udistrital.state}, mostrando el contexto \texttt{CardVendingMachine}, la interfaz \texttt{MachineState}, los estados concretos, la vista cliente \texttt{ClientState} y el punto de entrada \texttt{Main}.
+
+\subsection{Rol de las clases en el código y el diagrama}
+La arquitectura encapsula las reglas y transiciones de cada estado en clases independientes, mientras \texttt{CommonIO} (\texttt{IIn}, \texttt{IOut}, \texttt{IOFactory}) y \texttt{LineBreakFormatter} gestionan la interacción y presentación en consola.
+
+\begin{itemize}
+  \item \textbf{Interfaz de estado (MachineState)}: Define \texttt{FIELD\_DELIMITER = "|"}, las operaciones \texttt{buyCard}, \texttt{refillCards} y \texttt{toggleMaintenance}, y el nombre del estado (\texttt{getStateName}).
+  \item \textbf{Estados concretos (OperationalState, OutOfCardsState y MaintenanceState)}: Implementan las reglas de venta, reposición y mantenimiento; \texttt{OperationalState} transiciona a \texttt{OutOfCardsState} al llegar a cero stock, y \texttt{OutOfCardsState} retorna a \texttt{OperationalState} al reponer una cantidad válida.
+  \item \textbf{Contexto (CardVendingMachine)}: Mantiene el stock y el estado operativo actual y delega \texttt{buyCard()}, \texttt{refillCards(int)} y \texttt{toggleMaintenance()} a la instancia de \texttt{MachineState} activa.
+  \item \textbf{Cliente (ClientState)}: Proporciona la interacción por consola con \texttt{CommonIO} para comprar tarjetas, reponer stock, alternar mantenimiento y formatear salidas con \texttt{LineBreakFormatter}.
+  \item \textbf{Punto de entrada (Main)}: Instancia \texttt{ClientState} y ejecuta el programa.
+\end{itemize}
+
+\subsection{Código de las clases}
+\begin{lstlisting}[caption={Interfaz \texttt{MachineState} y estados concretos}]
+package co.edu.udistrital.state;
+
+public interface MachineState {
+
+    String FIELD_DELIMITER = "|";
+
+    String buyCard(CardVendingMachine machine);
+
+    String refillCards(CardVendingMachine machine, int amount);
+
+    String toggleMaintenance(CardVendingMachine machine);
+
+    String getStateName();
+}
+
+class OperationalState implements MachineState {
+
+    @Override
+    public String buyCard(CardVendingMachine machine) {
+        int remaining = machine.decrementStock();
+        if (remaining == 0) {
+            machine.setState(machine.getOutOfCardsState());
+        }
+        return "Operacion: VENTA_EXITOSA"
+                + FIELD_DELIMITER + "Stock Restante: " + remaining
+                + FIELD_DELIMITER + "Estado Actual: " + machine.getCurrentStateName();
+    }
+
+    @Override
+    public String refillCards(CardVendingMachine machine, int amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("La cantidad a reponer debe ser mayor que cero.");
+        }
+        int newStock = machine.addStock(amount);
+        return "Operacion: REPOSICION_EXITOSA"
+                + FIELD_DELIMITER + "Stock Actual: " + newStock
+                + FIELD_DELIMITER + "Estado Actual: " + machine.getCurrentStateName();
+    }
+
+    @Override
+    public String toggleMaintenance(CardVendingMachine machine) {
+        machine.setState(machine.getMaintenanceState());
+        return "Operacion: ENTRADA_MANTENIMIENTO"
+                + FIELD_DELIMITER + "Stock Actual: " + machine.getStock()
+                + FIELD_DELIMITER + "Estado Actual: " + machine.getCurrentStateName();
+    }
+
+    @Override
+    public String getStateName() {
+        return "OPERATIVA";
+    }
+}
+
+class OutOfCardsState implements MachineState {
+
+    @Override
+    public String buyCard(CardVendingMachine machine) {
+        return "Operacion: VENTA_RECHAZADA"
+                + FIELD_DELIMITER + "Motivo: SIN_TARJETAS"
+                + FIELD_DELIMITER + "Stock Actual: " + machine.getStock()
+                + FIELD_DELIMITER + "Estado Actual: " + getStateName();
+    }
+
+    @Override
+    public String refillCards(CardVendingMachine machine, int amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("La cantidad a reponer debe ser mayor que cero.");
+        }
+        int newStock = machine.addStock(amount);
+        machine.setState(machine.getOperationalState());
+        return "Operacion: REPOSICION_Y_REACTIVACION"
+                + FIELD_DELIMITER + "Stock Actual: " + newStock
+                + FIELD_DELIMITER + "Estado Actual: " + machine.getCurrentStateName();
+    }
+
+    @Override
+    public String toggleMaintenance(CardVendingMachine machine) {
+        machine.setState(machine.getMaintenanceState());
+        return "Operacion: ENTRADA_MANTENIMIENTO"
+                + FIELD_DELIMITER + "Stock Actual: " + machine.getStock()
+                + FIELD_DELIMITER + "Estado Actual: " + machine.getCurrentStateName();
+    }
+
+    @Override
+    public String getStateName() {
+        return "SIN_TARJETAS";
+    }
+}
+
+class MaintenanceState implements MachineState {
+
+    @Override
+    public String buyCard(CardVendingMachine machine) {
+        return "Operacion: VENTA_BLOQUEADA"
+                + FIELD_DELIMITER + "Motivo: EN_MANTENIMIENTO"
+                + FIELD_DELIMITER + "Stock Actual: " + machine.getStock()
+                + FIELD_DELIMITER + "Estado Actual: " + getStateName();
+    }
+
+    @Override
+    public String refillCards(CardVendingMachine machine, int amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("La cantidad a reponer debe ser mayor que cero.");
+        }
+        return "Operacion: REPOSICION_BLOQUEADA"
+                + FIELD_DELIMITER + "Motivo: EN_MANTENIMIENTO"
+                + FIELD_DELIMITER + "Stock Actual: " + machine.getStock()
+                + FIELD_DELIMITER + "Estado Actual: " + getStateName();
+    }
+
+    @Override
+    public String toggleMaintenance(CardVendingMachine machine) {
+        MachineState nextState = machine.getStock() > 0
+                ? machine.getOperationalState()
+                : machine.getOutOfCardsState();
+        machine.setState(nextState);
+        return "Operacion: SALIDA_MANTENIMIENTO"
+                + FIELD_DELIMITER + "Stock Actual: " + machine.getStock()
+                + FIELD_DELIMITER + "Estado Actual: " + machine.getCurrentStateName();
+    }
+
+    @Override
+    public String getStateName() {
+        return "EN_MANTENIMIENTO";
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Contexto \texttt{CardVendingMachine}, cliente \texttt{ClientState} y \texttt{Main}}]
+package co.edu.udistrital.state;
+
+import co.edu.udistrital.io.view.IIn;
+import co.edu.udistrital.io.view.IOFactory;
+import co.edu.udistrital.io.view.IOut;
+import co.edu.udistrital.io.view.LineBreakFormatter;
+
+public class CardVendingMachine {
+
+    private final MachineState operationalState;
+    private final MachineState outOfCardsState;
+    private final MachineState maintenanceState;
+
+    private MachineState currentState;
+    private int stock;
+
+    public CardVendingMachine(int initialStock) {
+        if (initialStock < 0) {
+            throw new IllegalArgumentException("El stock inicial no puede ser negativo.");
+        }
+        this.operationalState = new OperationalState();
+        this.outOfCardsState = new OutOfCardsState();
+        this.maintenanceState = new MaintenanceState();
+        this.stock = initialStock;
+        this.currentState = (initialStock > 0) ? operationalState : outOfCardsState;
+    }
+
+    public String buyCard() {
+        return currentState.buyCard(this);
+    }
+
+    public String refillCards(int amount) {
+        return currentState.refillCards(this, amount);
+    }
+
+    public String toggleMaintenance() {
+        return currentState.toggleMaintenance(this);
+    }
+
+    int decrementStock() {
+        if (stock <= 0) {
+            throw new IllegalStateException("No hay tarjetas disponibles para descontar.");
+        }
+        stock--;
+        return stock;
+    }
+
+    int addStock(int amount) {
+        stock += amount;
+        return stock;
+    }
+
+    void setState(MachineState nextState) {
+        if (nextState == null) {
+            throw new IllegalArgumentException("El estado no puede ser nulo.");
+        }
+        this.currentState = nextState;
+    }
+
+    public MachineState getCurrentState() {
+        return currentState;
+    }
+
+    public String getCurrentStateName() {
+        return currentState.getStateName();
+    }
+
+    public int getStock() {
+        return stock;
+    }
+
+    MachineState getOperationalState() {
+        return operationalState;
+    }
+
+    MachineState getOutOfCardsState() {
+        return outOfCardsState;
+    }
+
+    MachineState getMaintenanceState() {
+        return maintenanceState;
+    }
+}
+
+class ClientState {
+
+    private final IIn input;
+    private final IOut output;
+    private final CardVendingMachine machine;
+
+    public ClientState() {
+        this(new IOFactory(), new CardVendingMachine(2));
+    }
+
+    public ClientState(IOFactory ioFactory, CardVendingMachine machine) {
+        if (ioFactory == null || machine == null) {
+            throw new IllegalArgumentException("Las dependencias de ClientState no pueden ser nulas.");
+        }
+        this.input = ioFactory.consoleIn();
+        this.output = ioFactory.consoleOut();
+        this.machine = machine;
+    }
+
+    public CardVendingMachine getMachine() {
+        return machine;
+    }
+
+    public void run() {
+        output.showLine("=== Maquina Expendedora de Tarjetas (Patron State) ===");
+        boolean running = true;
+        while (running) {
+            output.showLine("Estado: " + machine.getCurrentStateName() + " | Stock: " + machine.getStock());
+            output.showLine("1. Comprar tarjeta | 2. Reponer tarjetas | 3. Alternar mantenimiento | 4. Salir");
+            output.show("Seleccione opcion: ");
+            String option = input.nextLine().trim();
+
+            try {
+                if ("1".equals(option)) {
+                    String raw = machine.buyCard();
+                    output.showLine("=== RESULTADO COMPRA ===");
+                    output.showLine(LineBreakFormatter.format(raw, MachineState.FIELD_DELIMITER));
+                } else if ("2".equals(option)) {
+                    output.show("Ingrese cantidad a reponer: ");
+                    int amount = input.nextInt();
+                    String raw = machine.refillCards(amount);
+                    output.showLine("=== RESULTADO REPOSICION ===");
+                    output.showLine(LineBreakFormatter.format(raw, MachineState.FIELD_DELIMITER));
+                } else if ("3".equals(option)) {
+                    String raw = machine.toggleMaintenance();
+                    output.showLine("=== RESULTADO MANTENIMIENTO ===");
+                    output.showLine(LineBreakFormatter.format(raw, MachineState.FIELD_DELIMITER));
+                } else if ("4".equals(option)) {
+                    running = false;
+                } else {
+                    output.showError("Opcion no valida: " + option);
+                }
+            } catch (IllegalArgumentException | IllegalStateException ex) {
+                output.showError(ex.getMessage());
+            }
+        }
+    }
+}
+
+class Main {
+
+    public static void main(String[] args) {
+        new ClientState().run();
+    }
+}
+\end{lstlisting}
+
+\subsection{Evidencias de ejecución}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{State/docs/Captura de pantalla 2026-12-02 235000.png}
+  \caption{Prueba de ejecución del patrón State}
+  \label{fig:prueba_state}
+\end{figure}
