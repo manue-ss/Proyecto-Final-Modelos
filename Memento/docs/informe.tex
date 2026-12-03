@@ -1,0 +1,159 @@
+\section{Patrón De Comportamiento: Memento}
+\label{sec:patron_memento}
+
+\subsection{Situación problema}
+
+Un programador operativo asigna conductores, rutas y buses en jornadas diarias del sistema de transporte público. Durante la jornada, el operador realiza ajustes de prueba para cubrir ausencias, cambios de ruta o relevos imprevistos. Cuando una modificación genera un traslape horario entre conductores o vehículos, el operador necesita volver a un borrador previo sin rehacer la planilla desde cero. Al mismo tiempo, ninguna dependencia administrativa externa debe alterar directamente la lista de turnos mientras consulta el historial de versiones.
+
+\subsection{Pregunta problema}
+
+¿Cómo puede el sistema guardar y restaurar borradores etiquetados de turnos de conductores en cualquier orden sin exponer la estructura mutable del planificador?
+
+\subsection{Solución mediante el patrón Memento}
+
+El patrón Memento separa la gestión del estado activo, su instantánea inmutable y el almacenamiento histórico en tres responsabilidades distintas. Un originador administra los turnos vigentes, produce una instantánea cuando el usuario solicita un punto de control y restaura su estado interno a partir de ella. La instantánea encapsula una copia inmutable de los datos y ofrece solo metadatos de lectura al exterior. Un guardián almacena la secuencia de instantáneas por índice y las entrega al originador durante una reversión sin inspeccionar ni modificar su contenido. Este diseño aísla los cambios posteriores a la captura y permite revertir la programación ante cualquier conflicto laboral u operativo.
+
+\subsection{Diagrama de clases}
+
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Memento/docs/DiagramaMemento.png}
+  \caption{Diagrama de clases del patrón Memento}
+  \label{fig:diagrama_memento}
+\end{figure}
+
+El diagrama muestra la composición de \texttt{DriverShift} dentro de \texttt{ShiftPlanner} y la agregación de \texttt{ShiftSnapshot} en \texttt{ShiftHistory}. También ilustra las dependencias de \texttt{Client} hacia las abstracciones del modelo y la vista.
+
+\subsection{Rol de las clases en el código y el diagrama}
+
+\texttt{Client} aplica el principio de inversión de dependencias al recibir \texttt{IShiftPlanner}, \texttt{IShiftHistory} e \texttt{IShiftOutput} por constructor. \texttt{ShiftPlanner} y \texttt{ShiftHistory} cumplen responsabilidad única al separar la lógica de turnos del almacenamiento de instantáneas.
+
+\begin{itemize}
+  \item \textbf{Punto de entrada (Main)}: Instancia las abstracciones de entrada, salida, modelo y controlador, y lanza el ciclo del menú de consola.
+  \item \textbf{Cliente (Client)}: Recibe las entradas desde la vista, delega casos de uso al modelo y envía resultados o errores a \texttt{IShiftOutput}.
+  \item \textbf{Interfaz de controlador (IShiftController)}: Define el contrato de operaciones que la vista invoca sin acoplarse a \texttt{Client}.
+  \item \textbf{Interfaz de originador (IShiftPlanner)}: Declara los métodos para gestionar turnos, crear puntos de control y restaurar instantáneas.
+  \item \textbf{Originador (ShiftPlanner)}: Administra los turnos vigentes, valida traslapes por conductor o bus y encapsula el estado en \texttt{PlannerMemento}.
+  \item \textbf{Memento (ShiftSnapshot)}: Expone únicamente etiqueta, fecha y conteo de turnos, ocultando la lista interna de turnos al resto del sistema.
+  \item \textbf{Interfaz de guardián (IShiftHistory)}: Establece las operaciones para guardar y consultar puntos de control por índice.
+  \item \textbf{Guardián (ShiftHistory)}: Conserva la lista ordenada de \texttt{ShiftSnapshot} y valida los índices solicitados sin leer su contenido interno.
+  \item \textbf{Entidad de dominio (DriverShift)}: Modela cada turno como un registro inmutable y valida campos obligatorios, formato horario y rango temporal.
+  \item \textbf{Interfaz de salida (IShiftOutput)}: Define los mensajes de resultado y error que el controlador envía hacia la presentación.
+  \item \textbf{Presentador de consola (ConsoleShiftOutput)}: Formatea los turnos y metadatos de instantáneas en español y delega la escritura en \texttt{IOut}.
+  \item \textbf{Vista de menú (ConsoleShiftMenu)}: Captura comandos desde \texttt{IIn}, despacha opciones mediante un mapa de \texttt{MenuOption} y llama a \texttt{IShiftController}.
+\end{itemize}
+
+\subsection{Clases principales y ejecución general}
+
+\texttt{Main} crea las implementaciones concretas de consola, planificador, historial y presentador, e inyecta sus abstracciones en \texttt{Client} y \texttt{ConsoleShiftMenu}. \texttt{Client} conoce únicamente las interfaces \texttt{IShiftPlanner}, \texttt{IShiftHistory} e \texttt{IShiftOutput}, y desconoce la implementación interna del memento y los detalles de formato en consola. Durante la ejecución, el usuario elige opciones numéricas en \texttt{ConsoleShiftMenu}, el menú pasa los datos capturados a \texttt{Client} y \texttt{Client} coordina la creación o restauración de instantáneas ante conflictos.
+
+\lstinputlisting[caption={Clase \texttt{Main} (Punto de entrada)}]{Memento/src/main/java/co/edu/udistrital/memento/Main.java}
+
+\lstinputlisting[caption={Clase \texttt{Client} (Cliente)}]{Memento/src/main/java/co/edu/udistrital/memento/controller/Client.java}
+
+\subsection{Salida del programa}
+
+El programa registra un turno inicial, guarda un punto de control etiquetado, agrega un segundo turno de prueba y restaura el primer borrador. La salida comprueba que la restauración recupera únicamente el turno guardado antes del ajuste temporal.
+
+\begin{lstlisting}[language={}, ndkeywords={}, numbers=none, caption={Salida de consola del patrón Memento}]
+=== Sistema de Programación de Turnos (Patrón Memento) ===
+
+1. Agregar turno de conductor
+2. Eliminar turno por índice
+3. Ver programación actual
+4. Guardar punto de control (checkpoint)
+5. Listar puntos de control
+6. Restaurar punto de control
+7. Limpiar programación actual
+0. Salir
+Seleccione una opción: ID del turno (ej. T-01): Nombre del conductor: Código de ruta (ej. R-102): Placa del bus (ej. WST-412): Hora de inicio (HH:mm): Hora de fin (HH:mm): Turno agregado: T-01 | Conductor: Carlos Gomez | Ruta: R-10 | Bus: BUS-101 | Horario: 05:00 - 13:00
+
+1. Agregar turno de conductor
+2. Eliminar turno por índice
+3. Ver programación actual
+4. Guardar punto de control (checkpoint)
+5. Listar puntos de control
+6. Restaurar punto de control
+7. Limpiar programación actual
+0. Salir
+Seleccione una opción: Etiqueta del punto de control: Punto de control guardado [0]: 'Borrador inicial' (1 turnos, 2026-12-03 00:37:54).
+
+1. Agregar turno de conductor
+2. Eliminar turno por índice
+3. Ver programación actual
+4. Guardar punto de control (checkpoint)
+5. Listar puntos de control
+6. Restaurar punto de control
+7. Limpiar programación actual
+0. Salir
+Seleccione una opción: ID del turno (ej. T-01): Nombre del conductor: Código de ruta (ej. R-102): Placa del bus (ej. WST-412): Hora de inicio (HH:mm): Hora de fin (HH:mm): Turno agregado: T-02 | Conductor: Luis Perez | Ruta: R-20 | Bus: BUS-202 | Horario: 14:00 - 22:00
+
+1. Agregar turno de conductor
+2. Eliminar turno por índice
+3. Ver programación actual
+4. Guardar punto de control (checkpoint)
+5. Listar puntos de control
+6. Restaurar punto de control
+7. Limpiar programación actual
+0. Salir
+Seleccione una opción: --- Programación actual de turnos (2) ---
+  [0] T-01 | Conductor: Carlos Gomez | Ruta: R-10 | Bus: BUS-101 | Horario: 05:00 - 13:00
+  [1] T-02 | Conductor: Luis Perez | Ruta: R-20 | Bus: BUS-202 | Horario: 14:00 - 22:00
+
+1. Agregar turno de conductor
+2. Eliminar turno por índice
+3. Ver programación actual
+4. Guardar punto de control (checkpoint)
+5. Listar puntos de control
+6. Restaurar punto de control
+7. Limpiar programación actual
+0. Salir
+Seleccione una opción: --- Puntos de control guardados (1) ---
+  [0] Borrador inicial | Turnos: 1 | Creado: 2026-12-03 00:37:54
+
+1. Agregar turno de conductor
+2. Eliminar turno por índice
+3. Ver programación actual
+4. Guardar punto de control (checkpoint)
+5. Listar puntos de control
+6. Restaurar punto de control
+7. Limpiar programación actual
+0. Salir
+Seleccione una opción: Índice del punto de control a restaurar: Programación restaurada al punto de control [0]: 'Borrador inicial'.
+--- Programación actual de turnos (1) ---
+  [0] T-01 | Conductor: Carlos Gomez | Ruta: R-10 | Bus: BUS-101 | Horario: 05:00 - 13:00
+
+1. Agregar turno de conductor
+2. Eliminar turno por índice
+3. Ver programación actual
+4. Guardar punto de control (checkpoint)
+5. Listar puntos de control
+6. Restaurar punto de control
+7. Limpiar programación actual
+0. Salir
+Seleccione una opción: Cerrando el planificador de turnos.
+\end{lstlisting}
+
+\subsection{Código del modelo}
+
+Los siguientes archivos implementan el controlador abstracto, las entidades del patrón Memento y los componentes de la vista en consola.
+
+\lstinputlisting[caption={Interfaz \texttt{IShiftController} (Interfaz de controlador)}]{Memento/src/main/java/co/edu/udistrital/memento/controller/IShiftController.java}
+
+\lstinputlisting[caption={Registro \texttt{DriverShift} (Entidad de dominio)}]{Memento/src/main/java/co/edu/udistrital/memento/model/DriverShift.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IShiftPlanner} (Interfaz de originador)}]{Memento/src/main/java/co/edu/udistrital/memento/model/IShiftPlanner.java}
+
+\lstinputlisting[caption={Clase \texttt{ShiftPlanner} (Originador)}]{Memento/src/main/java/co/edu/udistrital/memento/model/ShiftPlanner.java}
+
+\lstinputlisting[caption={Interfaz \texttt{ShiftSnapshot} (Memento)}]{Memento/src/main/java/co/edu/udistrital/memento/model/ShiftSnapshot.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IShiftHistory} (Interfaz de guardián)}]{Memento/src/main/java/co/edu/udistrital/memento/model/IShiftHistory.java}
+
+\lstinputlisting[caption={Clase \texttt{ShiftHistory} (Guardián)}]{Memento/src/main/java/co/edu/udistrital/memento/model/ShiftHistory.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IShiftOutput} (Interfaz de salida)}]{Memento/src/main/java/co/edu/udistrital/memento/view/IShiftOutput.java}
+
+\lstinputlisting[caption={Clase \texttt{ConsoleShiftOutput} (Presentador de consola)}]{Memento/src/main/java/co/edu/udistrital/memento/view/ConsoleShiftOutput.java}
+
+\lstinputlisting[caption={Clase \texttt{ConsoleShiftMenu} (Vista de menú)}]{Memento/src/main/java/co/edu/udistrital/memento/view/ConsoleShiftMenu.java}

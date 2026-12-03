@@ -1,0 +1,192 @@
+classDiagram
+direction TB
+
+class Main {
+    +main(args: String[]) void$
+}
+
+class Client {
+    -planner: IShiftPlanner
+    -history: IShiftHistory
+    -output: IShiftOutput
+    +addShift(shiftId: String, driverName: String, routeCode: String, busPlate: String, startTimeText: String, endTimeText: String) void
+    +removeShift(index: int) void
+    +clearSchedule() void
+    +listCurrentSchedule() void
+    +saveCheckpoint(label: String) void
+    +listCheckpoints() void
+    +restoreCheckpoint(index: int) void
+}
+
+class IShiftController {
+    <<Interface>>
+    +addShift(shiftId: String, driverName: String, routeCode: String, busPlate: String, startTimeText: String, endTimeText: String) void
+    +removeShift(index: int) void
+    +clearSchedule() void
+    +listCurrentSchedule() void
+    +saveCheckpoint(label: String) void
+    +listCheckpoints() void
+    +restoreCheckpoint(index: int) void
+}
+
+class IShiftPlanner {
+    <<Interface>>
+    +addShift(shift: DriverShift) void
+    +removeShift(index: int) void
+    +clearShifts() void
+    +getShifts() List~DriverShift~
+    +createSnapshot(label: String) ShiftSnapshot
+    +restore(snapshot: ShiftSnapshot) void
+}
+
+class IShiftHistory {
+    <<Interface>>
+    +save(snapshot: ShiftSnapshot) void
+    +get(index: int) ShiftSnapshot
+    +getAll() List~ShiftSnapshot~
+    +size() int
+    +isEmpty() boolean
+}
+
+class ShiftSnapshot {
+    <<Interface>>
+    +getLabel() String
+    +getCreatedAt() LocalDateTime
+    +getShiftCount() int
+}
+
+class IShiftOutput {
+    <<Interface>>
+    +showShiftAdded(shift: DriverShift) void
+    +showShiftRemoved(index: int) void
+    +showScheduleCleared() void
+    +showSchedule(shifts: List~DriverShift~) void
+    +showCheckpointSaved(index: int, snapshot: ShiftSnapshot) void
+    +showCheckpoints(snapshots: List~ShiftSnapshot~) void
+    +showCheckpointRestored(index: int, snapshot: ShiftSnapshot, restoredShifts: List~DriverShift~) void
+    +showError(message: String) void
+}
+
+class IIn {
+    <<Interface, co.edu.udistrital.io.view>>
+}
+
+class IOut {
+    <<Interface, co.edu.udistrital.io.view>>
+}
+
+class ConsoleShiftMenu {
+    -controller: IShiftController
+    -in: IIn
+    -out: IOut
+    -options: Map~Integer, MenuOption~
+    +start() void
+    -createOptions() Map~Integer, MenuOption~
+    -showMenu() void
+    -handleAddShift() void
+    -handleRemoveShift() void
+    -handleSaveCheckpoint() void
+    -handleRestoreCheckpoint() void
+}
+
+class MenuOption {
+    <<record>>
+    -label: String
+    -action: BooleanSupplier
+    -of(label: String, action: Runnable) MenuOption$
+}
+
+class ConsoleShiftOutput {
+    -TIMESTAMP_FORMATTER: DateTimeFormatter$
+    -out: IOut
+    +showShiftAdded(shift: DriverShift) void
+    +showShiftRemoved(index: int) void
+    +showScheduleCleared() void
+    +showSchedule(shifts: List~DriverShift~) void
+    +showCheckpointSaved(index: int, snapshot: ShiftSnapshot) void
+    +showCheckpoints(snapshots: List~ShiftSnapshot~) void
+    +showCheckpointRestored(index: int, snapshot: ShiftSnapshot, restoredShifts: List~DriverShift~) void
+    +showError(message: String) void
+    -formatShift(shift: DriverShift) String
+}
+
+class DriverShift {
+    <<record>>
+    -shiftId: String
+    -driverName: String
+    -routeCode: String
+    -busPlate: String
+    -startTime: LocalTime
+    -endTime: LocalTime
+    -TIME_FORMATTER: DateTimeFormatter$
+    +of(shiftId: String, driverName: String, routeCode: String, busPlate: String, startTimeText: String, endTimeText: String) DriverShift$
+    +overlapsWith(other: DriverShift) boolean
+    -parseTime(text: String, fieldLabel: String) LocalTime$
+    -requireText(value: String, message: String) String$
+}
+
+class ShiftPlanner {
+    -shifts: List~DriverShift~
+    +addShift(shift: DriverShift) void
+    +removeShift(index: int) void
+    +clearShifts() void
+    +getShifts() List~DriverShift~
+    +createSnapshot(label: String) ShiftSnapshot
+    +restore(snapshot: ShiftSnapshot) void
+    -validateNoConflicts(candidate: DriverShift) void
+}
+
+class PlannerMemento {
+    -label: String
+    -createdAt: LocalDateTime
+    -shifts: List~DriverShift~
+    +getLabel() String
+    +getCreatedAt() LocalDateTime
+    +getShiftCount() int
+    -shifts() List~DriverShift~
+}
+
+class ShiftHistory {
+    -snapshots: List~ShiftSnapshot~
+    +save(snapshot: ShiftSnapshot) void
+    +get(index: int) ShiftSnapshot
+    +getAll() List~ShiftSnapshot~
+    +size() int
+    +isEmpty() boolean
+}
+
+Main ..> Client
+Main ..> ConsoleShiftMenu
+Main ..> ConsoleShiftOutput
+Main ..> ShiftPlanner
+Main ..> ShiftHistory
+
+IShiftController <|.. Client
+IShiftPlanner <|.. ShiftPlanner
+IShiftHistory <|.. ShiftHistory
+IShiftOutput <|.. ConsoleShiftOutput
+ShiftSnapshot <|.. PlannerMemento
+
+Client o-- IShiftPlanner
+Client o-- IShiftHistory
+Client o-- IShiftOutput
+Client ..> DriverShift
+Client ..> ShiftSnapshot
+
+ConsoleShiftMenu --> IShiftController
+ConsoleShiftMenu --> IIn
+ConsoleShiftMenu --> IOut
+ConsoleShiftMenu "1" *-- "*" MenuOption
+
+ConsoleShiftOutput --> IOut
+
+IShiftPlanner ..> DriverShift
+IShiftPlanner ..> ShiftSnapshot
+IShiftHistory ..> ShiftSnapshot
+IShiftOutput ..> DriverShift
+IShiftOutput ..> ShiftSnapshot
+
+ShiftPlanner "1" *-- "*" DriverShift
+ShiftPlanner ..> PlannerMemento
+ShiftHistory "1" o-- "*" ShiftSnapshot
+PlannerMemento "1" o-- "*" DriverShift
