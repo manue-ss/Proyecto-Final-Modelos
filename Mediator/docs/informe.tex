@@ -1,0 +1,283 @@
+\section{Patrón de Comportamiento: Mediator}
+\label{sec:patron_mediator}
+
+\subsection{Situación problema}
+En una intersección multimodal semaforizada confluyen tres flujos incompatibles entre sí: un Corredor Troncal (BRT), un Cruce Tranviario o Ferroviario y un Paso Peatonal. Si cada actor gestiona directamente las señales de los demás participantes, surge una red de dependencias mutuas que propicia colisiones, inconsistencias de estado o bloqueos operativos.
+
+\subsection{Pregunta problema}
+¿Cómo puede una intersección multimodal coordinar la concesión de luz verde y el bloqueo de accesos conflictivos entre participantes incompatibles sin que los actores se conozcan ni dependan directamente entre sí?
+
+\subsection{Solución mediante el patrón Mediator}
+El patrón Mediator centraliza la coordinación en \texttt{IntersectionCoordinator} (implementando \texttt{IntersectionMediator}). Los participantes concretos (\texttt{BrtsCorridor}, \texttt{TramCrossing} y \texttt{PedestrianCrosswalk}) heredan de \texttt{TrafficParticipant}, desconocen entre sí sus referencias y envían solicitudes de paso exclusivamente al mediador, quien concede luz verde al solicitante mientras bloquea en rojo los accesos conflictivos. El módulo utiliza el delimitador \texttt{"|"} y delega la entrada/salida y el formateo de consola a \texttt{CommonIO} y \texttt{LineBreakFormatter}.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[0.8\linewidth]{Mediator/docs/Mediador_p.drawio.png}
+  \caption{Diagrama de clases del patrón Mediator}
+  \label{fig:diagrama_mediator}
+\end{figure}
+El diagrama presenta la estructura del módulo \texttt{co.edu.udistrital.mediator}, mostrando la interfaz mediadora \texttt{IntersectionMediator}, el mediador concreto \texttt{IntersectionCoordinator}, la jerarquía de participantes \texttt{TrafficParticipant}, la vista cliente \texttt{ClientMediator} y el punto de entrada \texttt{Main}.
+
+\subsection{Rol de las clases en el código y el diagrama}
+La arquitectura evita el acoplamiento directo entre participantes canalizando toda decisión de señal a través del mediador, mientras \texttt{CommonIO} (\texttt{IIn}, \texttt{IOut}, \texttt{IOFactory}) y \texttt{LineBreakFormatter} gestionan la interacción y presentación en consola.
+
+\begin{itemize}
+  \item \textbf{Interfaz mediadora (IntersectionMediator)}: Define \texttt{FIELD\_DELIMITER = "|"}, el registro de participantes (\texttt{registerParticipant}) y la solicitud centralizada de luz verde (\texttt{requestGreenPass}).
+  \item \textbf{Participante abstracto (TrafficParticipant)}: Mantiene su identificador, nombre de acceso, estado de señal (\texttt{VERDE} o \texttt{ROJO}) y una referencia única hacia el mediador sin conocer a sus colegas.
+  \item \textbf{Participantes concretos (BrtsCorridor, TramCrossing y PedestrianCrosswalk)}: Representan el corredor troncal BRT, el cruce tranviario/ferroviario y el paso peatonal dentro de la intersección.
+  \item \textbf{Mediador concreto (IntersectionCoordinator)}: Registra los participantes, concede verde al acceso solicitado, bloquea en rojo los accesos incompatibles y retorna el resumen crudo delimitado.
+  \item \textbf{Cliente (ClientMediator)}: Implementa el menú interactivo de consola usando \texttt{CommonIO} y formatea las respuestas con \texttt{LineBreakFormatter}.
+  \item \textbf{Punto de entrada (Main)}: Instancia \texttt{ClientMediator} y ejecuta el programa.
+\end{itemize}
+
+\subsection{Código de las clases}
+\begin{lstlisting}[caption={Interfaz \texttt{IntersectionMediator} y clase abstracta \texttt{TrafficParticipant}}]
+package co.edu.udistrital.mediator;
+
+public interface IntersectionMediator {
+
+    String FIELD_DELIMITER = "|";
+
+    void registerParticipant(TrafficParticipant participant);
+
+    String requestGreenPass(String participantId);
+}
+
+abstract class TrafficParticipant {
+
+    private final String participantId;
+    private final String accessName;
+    private IntersectionMediator mediator;
+    private boolean greenLight;
+
+    protected TrafficParticipant(String participantId, String accessName) {
+        if (participantId == null || participantId.isBlank()) {
+            throw new IllegalArgumentException("El identificador del participante no puede ser nulo o vacio.");
+        }
+        if (accessName == null || accessName.isBlank()) {
+            throw new IllegalArgumentException("El nombre del acceso no puede ser nulo o vacio.");
+        }
+        this.participantId = participantId.trim().toUpperCase();
+        this.accessName = accessName.trim();
+        this.greenLight = false;
+    }
+
+    public void setMediator(IntersectionMediator mediator) {
+        if (mediator == null) {
+            throw new IllegalArgumentException("El mediador no puede ser nulo.");
+        }
+        this.mediator = mediator;
+    }
+
+    public IntersectionMediator getMediator() {
+        return mediator;
+    }
+
+    public String requestPass() {
+        if (mediator == null) {
+            throw new IllegalStateException("El participante '" + participantId + "' no tiene mediador asignado.");
+        }
+        return mediator.requestGreenPass(participantId);
+    }
+
+    public void setGreenLight(boolean greenLight) {
+        this.greenLight = greenLight;
+    }
+
+    public boolean hasGreenLight() {
+        return greenLight;
+    }
+
+    public String getParticipantId() {
+        return participantId;
+    }
+
+    public String getAccessName() {
+        return accessName;
+    }
+
+    public String getSignalState() {
+        return greenLight ? "VERDE" : "ROJO";
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Participantes concretos \texttt{BrtsCorridor}, \texttt{TramCrossing} y \texttt{PedestrianCrosswalk}}]
+package co.edu.udistrital.mediator;
+
+public class BrtsCorridor extends TrafficParticipant {
+
+    public BrtsCorridor(String participantId) {
+        super(participantId, "Corredor Troncal BRT");
+    }
+}
+
+class TramCrossing extends TrafficParticipant {
+
+    public TramCrossing(String participantId) {
+        super(participantId, "Cruce Tranviario/Ferroviario");
+    }
+}
+
+class PedestrianCrosswalk extends TrafficParticipant {
+
+    public PedestrianCrosswalk(String participantId) {
+        super(participantId, "Paso Peatonal");
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Mediador concreto \texttt{IntersectionCoordinator}}]
+package co.edu.udistrital.mediator;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+
+public class IntersectionCoordinator implements IntersectionMediator {
+
+    private final Map<String, TrafficParticipant> participants = new LinkedHashMap<>();
+    private String activeGreenParticipantId;
+
+    @Override
+    public void registerParticipant(TrafficParticipant participant) {
+        if (participant == null) {
+            throw new IllegalArgumentException("El participante a registrar no puede ser nulo.");
+        }
+        String id = participant.getParticipantId();
+        participant.setMediator(this);
+        participant.setGreenLight(false);
+        participants.put(id, participant);
+    }
+
+    @Override
+    public String requestGreenPass(String participantId) {
+        if (participantId == null || participantId.isBlank()) {
+            throw new IllegalArgumentException("El identificador del participante no puede ser nulo o vacio.");
+        }
+        String normalizedId = participantId.trim().toUpperCase(Locale.ROOT);
+        TrafficParticipant target = participants.get(normalizedId);
+        if (target == null) {
+            throw new IllegalArgumentException("Participante no registrado en la interseccion: " + normalizedId);
+        }
+
+        for (TrafficParticipant current : participants.values()) {
+            boolean isTarget = current.getParticipantId().equals(normalizedId);
+            current.setGreenLight(isTarget);
+        }
+        this.activeGreenParticipantId = normalizedId;
+
+        return buildRawStatusString(target);
+    }
+
+    public Map<String, TrafficParticipant> getParticipants() {
+        return Collections.unmodifiableMap(participants);
+    }
+
+    public String getActiveGreenParticipantId() {
+        return activeGreenParticipantId;
+    }
+
+    private String buildRawStatusString(TrafficParticipant granted) {
+        StringBuilder sb = new StringBuilder("Prioridad Concedida: ")
+                .append(granted.getParticipantId())
+                .append(" (").append(granted.getAccessName()).append(")");
+        for (TrafficParticipant p : participants.values()) {
+            sb.append(FIELD_DELIMITER)
+                    .append(p.getParticipantId())
+                    .append(" [").append(p.getAccessName()).append("]: ")
+                    .append(p.getSignalState());
+        }
+        return sb.toString();
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Cliente \texttt{ClientMediator} y punto de entrada \texttt{Main}}]
+package co.edu.udistrital.mediator;
+
+import co.edu.udistrital.io.view.IIn;
+import co.edu.udistrital.io.view.IOFactory;
+import co.edu.udistrital.io.view.IOut;
+import co.edu.udistrital.io.view.LineBreakFormatter;
+import java.util.Locale;
+
+public class ClientMediator {
+
+    private final IIn input;
+    private final IOut output;
+    private final IntersectionCoordinator coordinator;
+
+    public ClientMediator() {
+        this(new IOFactory(), createDefaultCoordinator());
+    }
+
+    public ClientMediator(IOFactory ioFactory, IntersectionCoordinator coordinator) {
+        if (ioFactory == null || coordinator == null) {
+            throw new IllegalArgumentException("Las dependencias de ClientMediator no pueden ser nulas.");
+        }
+        this.input = ioFactory.consoleIn();
+        this.output = ioFactory.consoleOut();
+        this.coordinator = coordinator;
+    }
+
+    public IntersectionCoordinator getCoordinator() {
+        return coordinator;
+    }
+
+    public void run() {
+        output.showLine("=== Coordinacion de Interseccion Multimodal (Patron Mediator) ===");
+        boolean running = true;
+        while (running) {
+            output.showLine("Accesos registrados:");
+            for (TrafficParticipant p : coordinator.getParticipants().values()) {
+                output.showLine(" - " + p.getParticipantId() + " (" + p.getAccessName() + "): " + p.getSignalState());
+            }
+            output.showLine("1. Solicitar paso en verde | 2. Salir");
+            output.show("Seleccione opcion: ");
+            String option = input.nextLine().trim();
+
+            try {
+                if ("1".equals(option)) {
+                    output.show("Ingrese ID de acceso (BRT, TRANVIA, PEATON): ");
+                    String participantId = input.nextLine().trim().toUpperCase(Locale.ROOT);
+                    String rawResult = coordinator.requestGreenPass(participantId);
+                    output.showLine("=== ESTADO DE INTERSECCION ===");
+                    output.showLine(LineBreakFormatter.format(rawResult, IntersectionMediator.FIELD_DELIMITER));
+                } else if ("2".equals(option)) {
+                    running = false;
+                } else {
+                    output.showError("Opcion no valida: " + option);
+                }
+            } catch (IllegalArgumentException ex) {
+                output.showError(ex.getMessage());
+            }
+        }
+    }
+
+    private static IntersectionCoordinator createDefaultCoordinator() {
+        IntersectionCoordinator coord = new IntersectionCoordinator();
+        coord.registerParticipant(new BrtsCorridor("BRT"));
+        coord.registerParticipant(new TramCrossing("TRANVIA"));
+        coord.registerParticipant(new PedestrianCrosswalk("PEATON"));
+        return coord;
+    }
+}
+
+class Main {
+
+    public static void main(String[] args) {
+        new ClientMediator().run();
+    }
+}
+\end{lstlisting}
+
+\subsection{Evidencias de ejecución}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Mediator/docs/Captura de pantalla 2026-12-02 233953.png}
+  \caption{Prueba de ejecución del patrón Mediator}
+  \label{fig:prueba_mediator}
+\end{figure}
