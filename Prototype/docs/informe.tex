@@ -1,0 +1,477 @@
+\section{Patrón Creacional: Prototype}
+\label{sec:patron_prototype}
+
+\subsection{Situación problema}
+En la operación de corredores de transporte, la programación horaria se apoya en plantillas base que definen el intervalo de despacho y una secuencia de tramos horarios, como ocurre en los escenarios de día hábil en hora pico y día valle. Cuando surge un ajuste operativo puntual por festivo o desvío, alterar directamente la plantilla maestra o realizar una copia superficial compartiendo la misma lista o instancias de tramos provocaria efectos colaterales sobre las plantillas originales.
+
+\subsection{Pregunta problema}
+¿Cómo puede el sistema generar plantillas horarias personalizadas a partir de prototipos base aislando el intervalo de despacho y cada tramo horario sin modificar las plantillas originales ni compartir referencias mutables?
+
+\subsection{Solución mediante el patrón Prototype}
+El patrón Prototype permite clonar de forma profunda las plantillas registradas en memoria mediante \texttt{cloneTemplate()}, duplicando tanto el intervalo de despacho como cada instancia de \texttt{TimeSegment} a través de \texttt{deepCopySegments()} y \texttt{copy()}. El registro \texttt{TemplateRegistry} administra los prototipos base (\texttt{PEAK} y \texttt{OFF\_PEAK}) y entrega clones independientes. Asimismo, el módulo conserva cadenas crudas delimitadas por \texttt{"|"} y delega el formateo de consola a \texttt{LineBreakFormatter} y \texttt{CommonIO}.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[0.7\linewidth]{Prototype/docs/Prototype_p.drawio.png}
+  \caption{Diagrama de clases del patrón Prototype}
+  \label{fig:diagrama_prototype}
+\end{figure}
+El diagrama muestra la organización del módulo \texttt{co.edu.udistrital.prototype}, incluyendo el contrato \texttt{ScheduleTemplate}, la clase base \texttt{AbstractScheduleTemplate}, los prototipos concretos \texttt{PeakSchedule} y \texttt{OffPeakSchedule}, el componente \texttt{TimeSegment}, el registro \texttt{TemplateRegistry}, la fachada \texttt{ClientPrototype} y \texttt{Main}.
+
+\subsection{Rol de las clases en el código y el diagrama}
+La jerarquía centraliza las reglas comunes de clonación profunda y validación en \texttt{AbstractScheduleTemplate}, delega la creación del clon específico a cada prototipo concreto y separa la interacción de consola hacia \texttt{CommonIO} (\texttt{IIn}, \texttt{IOut}, \texttt{IOFactory}).
+
+\begin{itemize}
+  \item \textbf{Componente de tramo (TimeSegment)}: Modela un tramo horario individual (hora de inicio, hora de fin y tramo del corredor) con validación de campos no vacíos y el método \texttt{copy()} para generar copias independientes.
+  \item \textbf{Interfaz de prototipo (ScheduleTemplate)}: Establece el contrato de clonación (\texttt{cloneTemplate()}), consulta y ajuste del intervalo de despacho, administración de tramos, representación cruda con \texttt{FIELD\_DELIMITER = "|"} y formato textual.
+  \item \textbf{Clase base abstracta (AbstractScheduleTemplate)}: Centraliza la validación de intervalos mayores que cero, la copia profunda de tramos mediante \texttt{deepCopySegments()}, la exposición inmodificable de la lista de tramos y la serialización cruda.
+  \item \textbf{Prototipos concretos (PeakSchedule y OffPeakSchedule)}: Extienden \texttt{AbstractScheduleTemplate} para día hábil en hora pico y día valle, implementando \texttt{cloneTemplate()} con una copia profunda de sus tramos.
+  \item \textbf{Registro de prototipos (TemplateRegistry)}: Almacena los prototipos base (\texttt{PEAK} y \texttt{OFF\_PEAK}), normaliza claves y entrega clones independientes mediante \texttt{cloneFromRegistry(String)}.
+  \item \textbf{Cliente (ClientPrototype)}: Coordina la clonación, personalización de intervalos y tramos, comparación entre original y clon y formateo con \texttt{LineBreakFormatter} y \texttt{CommonIO}.
+  \item \textbf{Punto de entrada (Main)}: Instancia \texttt{ClientPrototype} y ejecuta el flujo interactivo por consola.
+\end{itemize}
+
+\subsection{Código de las clases}
+\begin{lstlisting}[caption={Clase \texttt{TimeSegment}}]
+package co.edu.udistrital.prototype;
+
+import java.util.Objects;
+
+class TimeSegment {
+
+    private String startTime;
+    private String endTime;
+    private String corridorSection;
+
+    TimeSegment(String startTime, String endTime, String corridorSection) {
+        this.startTime = validateNonBlank(startTime, "Hora de inicio");
+        this.endTime = validateNonBlank(endTime, "Hora de fin");
+        this.corridorSection = validateNonBlank(corridorSection, "Tramo del corredor");
+    }
+
+    TimeSegment copy() {
+        return new TimeSegment(this.startTime, this.endTime, this.corridorSection);
+    }
+
+    String getStartTime() {
+        return startTime;
+    }
+
+    void setStartTime(String startTime) {
+        this.startTime = validateNonBlank(startTime, "Hora de inicio");
+    }
+
+    String getEndTime() {
+        return endTime;
+    }
+
+    void setEndTime(String endTime) {
+        this.endTime = validateNonBlank(endTime, "Hora de fin");
+    }
+
+    String getCorridorSection() {
+        return corridorSection;
+    }
+
+    void setCorridorSection(String corridorSection) {
+        this.corridorSection = validateNonBlank(corridorSection, "Tramo del corredor");
+    }
+
+    String toRawString() {
+        return startTime + "-" + endTime + " (" + corridorSection + ")";
+    }
+
+    private static String validateNonBlank(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " no puede ser nulo o vacio.");
+        }
+        return value.trim();
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) {
+            return true;
+        }
+        if (!(o instanceof TimeSegment other)) {
+            return false;
+        }
+        return Objects.equals(startTime, other.startTime)
+                && Objects.equals(endTime, other.endTime)
+                && Objects.equals(corridorSection, other.corridorSection);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(startTime, endTime, corridorSection);
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Interfaz \texttt{ScheduleTemplate} y clase base \texttt{AbstractScheduleTemplate}}]
+package co.edu.udistrital.prototype;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+interface ScheduleTemplate {
+
+    String FIELD_DELIMITER = "|";
+
+    ScheduleTemplate cloneTemplate();
+
+    String getTemplateKey();
+
+    String getTemplateName();
+
+    int getDispatchIntervalMinutes();
+
+    void setDispatchIntervalMinutes(int dispatchIntervalMinutes);
+
+    List<TimeSegment> getSegments();
+
+    void addSegment(String startTime, String endTime, String corridorSection);
+
+    void updateSegmentSection(int index, String newSection);
+
+    String toRawString();
+}
+
+abstract class AbstractScheduleTemplate implements ScheduleTemplate {
+
+    private final String templateKey;
+    private final String templateName;
+    private int dispatchIntervalMinutes;
+    private final List<TimeSegment> segments;
+
+    protected AbstractScheduleTemplate(
+            String templateKey,
+            String templateName,
+            int dispatchIntervalMinutes,
+            List<TimeSegment> initialSegments
+    ) {
+        this.templateKey = validateNonBlank(templateKey, "Clave de plantilla");
+        this.templateName = validateNonBlank(templateName, "Nombre de plantilla");
+        this.dispatchIntervalMinutes = validateInterval(dispatchIntervalMinutes);
+        this.segments = new ArrayList<>();
+        if (initialSegments != null) {
+            for (TimeSegment segment : initialSegments) {
+                if (segment != null) {
+                    this.segments.add(segment.copy());
+                }
+            }
+        }
+    }
+
+    protected List<TimeSegment> deepCopySegments() {
+        List<TimeSegment> copied = new ArrayList<>(this.segments.size());
+        for (TimeSegment segment : this.segments) {
+            copied.add(segment.copy());
+        }
+        return copied;
+    }
+
+    @Override
+    public String getTemplateKey() {
+        return templateKey;
+    }
+
+    @Override
+    public String getTemplateName() {
+        return templateName;
+    }
+
+    @Override
+    public int getDispatchIntervalMinutes() {
+        return dispatchIntervalMinutes;
+    }
+
+    @Override
+    public void setDispatchIntervalMinutes(int dispatchIntervalMinutes) {
+        this.dispatchIntervalMinutes = validateInterval(dispatchIntervalMinutes);
+    }
+
+    @Override
+    public List<TimeSegment> getSegments() {
+        return Collections.unmodifiableList(segments);
+    }
+
+    @Override
+    public void addSegment(String startTime, String endTime, String corridorSection) {
+        segments.add(new TimeSegment(startTime, endTime, corridorSection));
+    }
+
+    @Override
+    public void updateSegmentSection(int index, String newSection) {
+        if (index < 0 || index >= segments.size()) {
+            throw new IndexOutOfBoundsException("Indice de tramo fuera de rango: " + index);
+        }
+        segments.get(index).setCorridorSection(newSection);
+    }
+
+    @Override
+    public String toRawString() {
+        StringBuilder sb = new StringBuilder();
+        sb.append(templateKey).append(FIELD_DELIMITER)
+                .append(templateName).append(FIELD_DELIMITER)
+                .append("Intervalo: ").append(dispatchIntervalMinutes).append(" min").append(FIELD_DELIMITER)
+                .append("Tramos: ");
+
+        if (segments.isEmpty()) {
+            sb.append("Ninguno");
+        } else {
+            for (int i = 0; i < segments.size(); i++) {
+                if (i > 0) {
+                    sb.append(", ");
+                }
+                sb.append(segments.get(i).toRawString());
+            }
+        }
+        return sb.toString();
+    }
+
+    protected static int validateInterval(int intervalMinutes) {
+        if (intervalMinutes <= 0) {
+            throw new IllegalArgumentException("El intervalo de despacho debe ser mayor que 0.");
+        }
+        return intervalMinutes;
+    }
+
+    protected static String validateNonBlank(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " no puede ser nulo o vacio.");
+        }
+        return value.trim();
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Prototipos concretos \texttt{PeakSchedule} y \texttt{OffPeakSchedule}}]
+package co.edu.udistrital.prototype;
+
+import java.util.List;
+
+class PeakSchedule extends AbstractScheduleTemplate {
+
+    static final String DEFAULT_KEY = "PEAK";
+    static final String DEFAULT_NAME = "Dia Habil Hora Pico";
+
+    PeakSchedule(int dispatchIntervalMinutes, List<TimeSegment> initialSegments) {
+        super(DEFAULT_KEY, DEFAULT_NAME, dispatchIntervalMinutes, initialSegments);
+    }
+
+    @Override
+    public ScheduleTemplate cloneTemplate() {
+        return new PeakSchedule(getDispatchIntervalMinutes(), deepCopySegments());
+    }
+}
+
+class OffPeakSchedule extends AbstractScheduleTemplate {
+
+    static final String DEFAULT_KEY = "OFF_PEAK";
+    static final String DEFAULT_NAME = "Dia Valle";
+
+    OffPeakSchedule(int dispatchIntervalMinutes, List<TimeSegment> initialSegments) {
+        super(DEFAULT_KEY, DEFAULT_NAME, dispatchIntervalMinutes, initialSegments);
+    }
+
+    @Override
+    public ScheduleTemplate cloneTemplate() {
+        return new OffPeakSchedule(getDispatchIntervalMinutes(), deepCopySegments());
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Registro de plantillas \texttt{TemplateRegistry}}]
+package co.edu.udistrital.prototype;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+class TemplateRegistry {
+
+    private final Map<String, ScheduleTemplate> prototypes = new LinkedHashMap<>();
+
+    TemplateRegistry() {
+        registerDefaultTemplates();
+    }
+
+    private void registerDefaultTemplates() {
+        register(new PeakSchedule(
+                4,
+                List.of(
+                        new TimeSegment("06:00", "07:30", "Portal Norte - Calle 100"),
+                        new TimeSegment("07:30", "09:00", "Calle 100 - Avenida Jimenez")
+                )
+        ));
+        register(new OffPeakSchedule(
+                10,
+                List.of(
+                        new TimeSegment("10:00", "13:00", "Portal Norte - Calle 100"),
+                        new TimeSegment("13:00", "16:00", "Calle 100 - Avenida Jimenez")
+                )
+        ));
+    }
+
+    void register(ScheduleTemplate template) {
+        if (template == null) {
+            throw new IllegalArgumentException("La plantilla no puede ser nula.");
+        }
+        prototypes.put(normalizeKey(template.getTemplateKey()), template);
+    }
+
+    ScheduleTemplate cloneFromRegistry(String key) {
+        ScheduleTemplate prototype = getTemplateOrThrow(key);
+        return prototype.cloneTemplate();
+    }
+
+    ScheduleTemplate getOriginalTemplate(String key) {
+        return getTemplateOrThrow(key);
+    }
+
+    boolean containsKey(String key) {
+        if (key == null || key.isBlank()) {
+            return false;
+        }
+        return prototypes.containsKey(normalizeKey(key));
+    }
+
+    private ScheduleTemplate getTemplateOrThrow(String key) {
+        if (key == null || key.isBlank()) {
+            throw new IllegalArgumentException("La clave de plantilla no puede ser nula o vacia.");
+        }
+        ScheduleTemplate template = prototypes.get(normalizeKey(key));
+        if (template == null) {
+            throw new IllegalArgumentException("No existe plantilla registrada con clave: " + key.trim());
+        }
+        return template;
+    }
+
+    private static String normalizeKey(String key) {
+        return key.trim().toUpperCase();
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Fachada \texttt{ClientPrototype} y punto de entrada \texttt{Main}}]
+package co.edu.udistrital.prototype;
+
+import co.edu.udistrital.io.view.IIn;
+import co.edu.udistrital.io.view.IOFactory;
+import co.edu.udistrital.io.view.IOut;
+import co.edu.udistrital.io.view.LineBreakFormatter;
+
+public class ClientPrototype {
+
+    private final TemplateRegistry registry;
+    private final IIn input;
+    private final IOut output;
+
+    public ClientPrototype() {
+        this(new TemplateRegistry(), new IOFactory());
+    }
+
+    ClientPrototype(TemplateRegistry registry, IOFactory ioFactory) {
+        if (registry == null || ioFactory == null) {
+            throw new IllegalArgumentException("Las dependencias de ClientPrototype no pueden ser nulas.");
+        }
+        this.registry = registry;
+        this.input = ioFactory.consoleIn();
+        this.output = ioFactory.consoleOut();
+    }
+
+    ClientPrototype(TemplateRegistry registry, IIn input, IOut output) {
+        if (registry == null || input == null || output == null) {
+            throw new IllegalArgumentException("Las dependencias de ClientPrototype no pueden ser nulas.");
+        }
+        this.registry = registry;
+        this.input = input;
+        this.output = output;
+    }
+
+    String cloneAndCustomize(
+            String templateKey,
+            int newIntervalMinutes,
+            String extraStart,
+            String extraEnd,
+            String extraSection
+    ) {
+        ScheduleTemplate cloned = registry.cloneFromRegistry(templateKey);
+        cloned.setDispatchIntervalMinutes(newIntervalMinutes);
+        if (extraStart != null && !extraStart.isBlank()
+                && extraEnd != null && !extraEnd.isBlank()
+                && extraSection != null && !extraSection.isBlank()) {
+            cloned.addSegment(extraStart, extraEnd, extraSection);
+        }
+        return cloned.toRawString();
+    }
+
+    String compareOriginalVsClone(String templateKey, ScheduleTemplate clone) {
+        if (clone == null) {
+            throw new IllegalArgumentException("La plantilla clonada no puede ser nula.");
+        }
+        ScheduleTemplate original = registry.getOriginalTemplate(templateKey);
+        return "ORIGINAL" + ScheduleTemplate.FIELD_DELIMITER + original.toRawString()
+                + ScheduleTemplate.FIELD_DELIMITER
+                + "CLON" + ScheduleTemplate.FIELD_DELIMITER + clone.toRawString();
+    }
+
+    void runConsoleFlow() {
+        output.showLine("=== Clonacion de Plantillas de Programacion Horaria ===");
+        output.showLine("Claves disponibles: PEAK (Dia Habil Hora Pico), OFF_PEAK (Dia Valle)");
+
+        output.show("Ingrese clave de plantilla a clonar: ");
+        String key = input.nextLine();
+
+        output.show("Ingrese nuevo intervalo de despacho (minutos > 0): ");
+        int newInterval = input.nextInt();
+
+        output.show("Desea agregar tramo por desvio/festivo? (s/n): ");
+        String addExtra = input.nextLine();
+
+        ScheduleTemplate cloned = registry.cloneFromRegistry(key);
+        cloned.setDispatchIntervalMinutes(newInterval);
+
+        if ("s".equalsIgnoreCase(addExtra != null ? addExtra.trim() : "")) {
+            output.show("Hora inicio (ej. 09:00): ");
+            String start = input.nextLine();
+
+            output.show("Hora fin (ej. 10:30): ");
+            String end = input.nextLine();
+
+            output.show("Tramo del corredor: ");
+            String section = input.nextLine();
+
+            cloned.addSegment(start, end, section);
+        }
+
+        String comparisonRaw = compareOriginalVsClone(key, cloned);
+        output.showLine(LineBreakFormatter.format(comparisonRaw, ScheduleTemplate.FIELD_DELIMITER));
+    }
+}
+
+public class Main {
+
+    public static void main(String[] args) {
+        new ClientPrototype().runConsoleFlow();
+    }
+}
+\end{lstlisting}
+
+\subsection{Evidencias de ejecución}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Prototype/docs/prueba 1.png}
+  \caption{Prueba de ejecución 1 del patrón Prototype}
+  \label{fig:prueba1_prototype}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Prototype/docs/prueba 2.png}
+  \caption{Prueba de ejecución 2 del patrón Prototype}
+  \label{fig:prueba2_prototype}
+\end{figure}

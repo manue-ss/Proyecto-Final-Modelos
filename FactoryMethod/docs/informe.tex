@@ -1,0 +1,331 @@
+\section{Patrón Creacional: Factory Method}
+\label{sec:patron_factory_method}
+
+\subsection{Situación problema}
+En la emisión de pases de movilidad para distintos perfiles de usuario (\texttt{Estudiante}, \texttt{Adulto Mayor} y \texttt{Visitante/Turístico}), cada tipo de pase maneja reglas particulares de tarifa, costo de activación, vigencia y validación de parámetros. Acoplar la lógica de selección y construcción de cada pase concreto directamente dentro del flujo cliente obliga a intervenir el código cliente cada vez que se agrega un nuevo perfil o cambian sus condiciones de emisión.
+
+\subsection{Pregunta problema}
+¿Cómo puede el sistema emitir pases de movilidad para distintos perfiles de usuario delegando la instanciación de cada producto concreto sin acoplar el código cliente a las clases específicas de pase?
+
+\subsection{Solución mediante el patrón Factory Method}
+El patrón Factory Method define una jerarquía de productos (\texttt{MobilityPass}) y una jerarquía paralela de creadores (\texttt{PassIssuer}) donde cada subclase concreta implementa el método fábrica \texttt{createPass(String, double)} para instanciar su pase correspondiente. El creador abstracto expone el método plantilla \texttt{issuePass(String, double)} para ejecutar la creación de manera uniforme. Asimismo, el módulo conserva el comprobante crudo delimitado por \texttt{"|"} y delega el formateo y la interacción por consola a \texttt{LineBreakFormatter} y \texttt{CommonIO}.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{FactoryMethod/docs/FactoryMethod_p2.drawio.png}
+  \caption{Diagrama de clases del patrón Factory Method}
+  \label{fig:diagrama_factory_method}
+\end{figure}
+El diagrama ilustra la estructura del módulo \texttt{co.edu.udistrital.factorymethod}, mostrando la clase abstracta \texttt{MobilityPass}, sus subclases concretas, el creador abstracto \texttt{PassIssuer}, los emisores concretos, \texttt{ClientFactoryMethod} y \texttt{Main}.
+
+\subsection{Rol de las clases en el código y el diagrama}
+La arquitectura separa la creación de productos en emisores especializados e invierte las dependencias de entrada y salida hacia \texttt{CommonIO} (\texttt{IIn}, \texttt{IOut}, \texttt{IOFactory}), permitiendo incorporar nuevos perfiles de pase sin alterar el cliente.
+
+\begin{itemize}
+  \item \textbf{Producto abstracto (MobilityPass)}: Encapsula el documento del titular, el saldo inicial, el costo de activación, el cálculo de \texttt{getTotalCharge()}, el delimitador \texttt{FIELD\_DELIMITER = "|"}, la construcción del comprobante crudo mediante \texttt{toReceiptString()} y los métodos abstractos de perfil, vigencia y tarifa.
+  \item \textbf{Productos concretos (StudentPass, SeniorPass y TouristPass)}: Extienden \texttt{MobilityPass} con sus respectivas tarifas, costos de activación y vigencias; \texttt{TouristPass} incorpora además la vigencia en días (\texttt{validityDays}) validada como mayor que cero.
+  \item \textbf{Creador abstracto (PassIssuer)}: Expone \texttt{issuePass(String, double)} y declara el método fábrica protegido \texttt{createPass(String, double)}.
+  \item \textbf{Creadores concretos (StudentPassIssuer, SeniorPassIssuer y TouristPassIssuer)}: Implementan \texttt{createPass(String, double)} para devolver instancias de \texttt{StudentPass}, \texttt{SeniorPass} o \texttt{TouristPass} (con vigencia configurable o predeterminada de 3 días).
+  \item \textbf{Cliente (ClientFactoryMethod)}: Asocia cada opción de perfil con su \texttt{PassIssuer}, emite el pase, formatea el comprobante con \texttt{LineBreakFormatter} y utiliza \texttt{CommonIO}.
+  \item \textbf{Punto de entrada (Main)}: Instancia \texttt{ClientFactoryMethod} y ejecuta el flujo interactivo por consola.
+\end{itemize}
+
+\subsection{Código de las clases}
+\begin{lstlisting}[caption={Clase abstracta \texttt{MobilityPass}}]
+package co.edu.udistrital.factorymethod;
+
+public abstract class MobilityPass {
+
+    public static final String FIELD_DELIMITER = "|";
+
+    private final String holderDocument;
+    private final double initialBalance;
+    private final double activationFee;
+
+    protected MobilityPass(String holderDocument, double initialBalance, double activationFee) {
+        if (holderDocument == null || holderDocument.isBlank()) {
+            throw new IllegalArgumentException("El documento del pasajero no puede ser nulo ni vacio.");
+        }
+        if (initialBalance < 0) {
+            throw new IllegalArgumentException("El saldo inicial no puede ser negativo.");
+        }
+        if (activationFee < 0) {
+            throw new IllegalArgumentException("El costo de activacion no puede ser negativo.");
+        }
+        this.holderDocument = holderDocument.trim();
+        this.initialBalance = initialBalance;
+        this.activationFee = activationFee;
+    }
+
+    public String getHolderDocument() {
+        return holderDocument;
+    }
+
+    public double getInitialBalance() {
+        return initialBalance;
+    }
+
+    public double getActivationFee() {
+        return activationFee;
+    }
+
+    public double getTotalCharge() {
+        return activationFee + initialBalance;
+    }
+
+    public abstract String getProfileName();
+
+    public abstract String getValidityDescription();
+
+    public abstract double getFareRate();
+
+    public String toReceiptString() {
+        return "Perfil: " + getProfileName()
+                + FIELD_DELIMITER + "Documento: " + holderDocument
+                + FIELD_DELIMITER + "Vigencia: " + getValidityDescription()
+                + FIELD_DELIMITER + "Tarifa: $" + String.format("%.0f", getFareRate())
+                + FIELD_DELIMITER + "Activacion: $" + String.format("%.0f", activationFee)
+                + FIELD_DELIMITER + "Saldo Inicial: $" + String.format("%.0f", initialBalance)
+                + FIELD_DELIMITER + "Total a Pagar: $" + String.format("%.0f", getTotalCharge());
+    }
+
+    @Override
+    public String toString() {
+        return toReceiptString();
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Productos concretos \texttt{StudentPass}, \texttt{SeniorPass} y \texttt{TouristPass}}]
+package co.edu.udistrital.factorymethod;
+
+public class StudentPass extends MobilityPass {
+
+    public static final double SUBSIDIZED_FARE = 1450.0;
+    public static final double STUDENT_ACTIVATION_FEE = 2500.0;
+
+    public StudentPass(String holderDocument, double initialBalance) {
+        super(holderDocument, initialBalance, STUDENT_ACTIVATION_FEE);
+    }
+
+    @Override
+    public String getProfileName() {
+        return "Estudiante";
+    }
+
+    @Override
+    public String getValidityDescription() {
+        return "Vigencia Semestral";
+    }
+
+    @Override
+    public double getFareRate() {
+        return SUBSIDIZED_FARE;
+    }
+}
+
+class SeniorPass extends MobilityPass {
+
+    public static final double PREFERENTIAL_FARE = 1450.0;
+    public static final double SENIOR_ACTIVATION_FEE = 2500.0;
+
+    public SeniorPass(String holderDocument, double initialBalance) {
+        super(holderDocument, initialBalance, SENIOR_ACTIVATION_FEE);
+    }
+
+    @Override
+    public String getProfileName() {
+        return "Adulto Mayor";
+    }
+
+    @Override
+    public String getValidityDescription() {
+        return "Tarifa Preferencial";
+    }
+
+    @Override
+    public double getFareRate() {
+        return SENIOR_ACTIVATION_FEE;
+    }
+}
+
+class TouristPass extends MobilityPass {
+
+    public static final double FLAT_FARE = 2950.0;
+    public static final double TOURIST_ACTIVATION_FEE = 5000.0;
+
+    private final int validityDays;
+
+    public TouristPass(String holderDocument, double initialBalance, int validityDays) {
+        super(holderDocument, initialBalance, TOURIST_ACTIVATION_FEE);
+        if (validityDays <= 0) {
+            throw new IllegalArgumentException("La vigencia en dias del pase turistico debe ser mayor a cero.");
+        }
+        this.validityDays = validityDays;
+    }
+
+    @Override
+    public String getProfileName() {
+        return "Visitante/Turistico";
+    }
+
+    @Override
+    public String getValidityDescription() {
+        return "Vigencia " + validityDays + (validityDays == 1 ? " dia" : " dias") + " (Tarifa Plana)";
+    }
+
+    @Override
+    public double getFareRate() {
+        return FLAT_FARE;
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Creador abstracto \texttt{PassIssuer} y emisores concretos}]
+package co.edu.udistrital.factorymethod;
+
+public abstract class PassIssuer {
+
+    public final MobilityPass issuePass(String holderDocument, double initialBalance) {
+        return createPass(holderDocument, initialBalance);
+    }
+
+    protected abstract MobilityPass createPass(String holderDocument, double initialBalance);
+}
+
+class StudentPassIssuer extends PassIssuer {
+
+    @Override
+    protected MobilityPass createPass(String holderDocument, double initialBalance) {
+        return new StudentPass(holderDocument, initialBalance);
+    }
+}
+
+class SeniorPassIssuer extends PassIssuer {
+
+    @Override
+    protected MobilityPass createPass(String holderDocument, double initialBalance) {
+        return new SeniorPass(holderDocument, initialBalance);
+    }
+}
+
+class TouristPassIssuer extends PassIssuer {
+
+    public static final int DEFAULT_TOURIST_DAYS = 3;
+
+    private final int validityDays;
+
+    public TouristPassIssuer() {
+        this(DEFAULT_TOURIST_DAYS);
+    }
+
+    public TouristPassIssuer(int validityDays) {
+        if (validityDays <= 0) {
+            throw new IllegalArgumentException("La vigencia en dias del pase turistico debe ser mayor a cero.");
+        }
+        this.validityDays = validityDays;
+    }
+
+    @Override
+    protected MobilityPass createPass(String holderDocument, double initialBalance) {
+        return new TouristPass(holderDocument, initialBalance, validityDays);
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Fachada \texttt{ClientFactoryMethod} y punto de entrada \texttt{Main}}]
+package co.edu.udistrital.factorymethod;
+
+import co.edu.udistrital.io.view.IIn;
+import co.edu.udistrital.io.view.IOFactory;
+import co.edu.udistrital.io.view.IOut;
+import co.edu.udistrital.io.view.LineBreakFormatter;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public class ClientFactoryMethod {
+
+    private final IIn in;
+    private final IOut out;
+    private final Map<String, PassIssuer> issuersByOption;
+
+    public ClientFactoryMethod() {
+        this(new IOFactory());
+    }
+
+    public ClientFactoryMethod(IOFactory factory) {
+        this(factory.consoleIn(), factory.consoleOut());
+    }
+
+    public ClientFactoryMethod(IIn in, IOut out) {
+        if (in == null || out == null) {
+            throw new IllegalArgumentException("Las entradas y salidas no pueden ser nulas.");
+        }
+        this.in = in;
+        this.out = out;
+        this.issuersByOption = new LinkedHashMap<>();
+        this.issuersByOption.put("1", new StudentPassIssuer());
+        this.issuersByOption.put("2", new SeniorPassIssuer());
+        this.issuersByOption.put("3", new TouristPassIssuer());
+    }
+
+    public String emitPass(String option, String document, double initialBalance) {
+        PassIssuer issuer = issuersByOption.get(option);
+        if (issuer == null) {
+            throw new IllegalArgumentException("Opcion de perfil no valida: " + option);
+        }
+        MobilityPass pass = issuer.issuePass(document, initialBalance);
+        out.showLine("[FACTORY-METHOD] Pase emitido para documento: " + pass.getHolderDocument());
+        return pass.toString();
+    }
+
+    public void run() {
+        try {
+            out.showLine("Seleccione perfil (1: Estudiante | 2: Adulto Mayor | 3: Visitante/Turistico):");
+            String option = in.nextLine().trim();
+
+            out.showLine("Ingrese el documento del pasajero:");
+            String document = in.nextLine().trim();
+
+            out.showLine("Ingrese el saldo inicial:");
+            double initialBalance = in.nextDouble();
+
+            String rawReceipt = emitPass(option, document, initialBalance);
+            out.showLine("=== COMPROBANTE DE PASE ===");
+            out.showLine(LineBreakFormatter.format(rawReceipt, MobilityPass.FIELD_DELIMITER));
+        } catch (IllegalArgumentException ex) {
+            out.showError(ex.getMessage());
+        }
+    }
+}
+
+class Main {
+
+    public static void main(String[] args) {
+        new ClientFactoryMethod().run();
+    }
+}
+\end{lstlisting}
+
+\subsection{Evidencias de ejecución}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{FactoryMethod/docs/Captura de pantalla 2026-12-02 224340.png}
+  \caption{Prueba de ejecución 1 del patrón Factory Method}
+  \label{fig:prueba1_factory_method}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{FactoryMethod/docs/prueba2.png}
+  \caption{Prueba de ejecución 2 del patrón Factory Method}
+  \label{fig:prueba2_factory_method}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{FactoryMethod/docs/prueba3.png}
+  \caption{Prueba de ejecución 3 del patrón Factory Method}
+  \label{fig:prueba3_factory_method}
+\end{figure}
