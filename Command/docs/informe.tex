@@ -1,0 +1,349 @@
+\section{Patrón de Comportamiento: Command}
+\label{sec:patron_command}
+
+\subsection{Situación problema}
+Durante la operación en tiempo real de una terminal de transporte, los operadores deben ejecutar cambios inmediatos sobre la asignación de rutas a andenes y la activación de desvíos temporales. Si se comete un error operativo o cambia la contingencia en vía, resulta indispensable revertir exactamente la última acción ejecutada (\texttt{undo}) sin perder el estado previo de los andenes ni acoplar la interfaz del operador con los detalles internos de modificación.
+
+\subsection{Pregunta problema}
+¿Cómo puede el sistema de control de andenes en terminal ejecutar órdenes operativas de asignación y desvío y revertirlas en orden inverso (\texttt{undo}) sin acoplar el operador a la implementación interna ni perder el estado previo?
+
+\subsection{Solución mediante el patrón Command}
+El patrón Command encapsula cada acción como un objeto reversible que implementa \texttt{TransitCommand} (\texttt{AssignPlatformCommand} y \texttt{SetDetourCommand}). El invocador \texttt{DispatchInvoker} ejecuta las órdenes sobre el receptor \texttt{TerminalPlatformReceiver} y las almacena en una pila de historial LIFO para permitir reversiones consecutivas mediante \texttt{undoLast()}. El módulo utiliza el delimitador \texttt{"|"} y delega la entrada/salida y el formateo de consola a \texttt{CommonIO} y \texttt{LineBreakFormatter}.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[0.5\linewidth]{Command/docs/Comman_p.drawio.png}
+  \caption{Diagrama de clases del patrón Command}
+  \label{fig:diagrama_command}
+\end{figure}
+El diagrama presenta la estructura del módulo \texttt{co.edu.udistrital.command}, mostrando la interfaz \texttt{TransitCommand}, los comandos concretos, el receptor \texttt{TerminalPlatformReceiver}, el invocador \texttt{DispatchInvoker}, la vista cliente \texttt{ClientCommand} y el punto de entrada \texttt{Main}.
+
+\subsection{Rol de las clases en el código y el diagrama}
+La arquitectura desacopla quien solicita una acción operativa de quien sabe ejecutarla y revertirla, mientras \texttt{CommonIO} (\texttt{IIn}, \texttt{IOut}, \texttt{IOFactory}) y \texttt{LineBreakFormatter} gestionan la interacción y presentación en consola.
+
+\begin{itemize}
+  \item \textbf{Interfaz de comando (TransitCommand)}: Define \texttt{FIELD\_DELIMITER = "|"}, la ejecución (\texttt{execute()}), la reversión (\texttt{undo()}) y la descripción de la orden (\texttt{getDescription()}).
+  \item \textbf{Receptor (TerminalPlatformReceiver)}: Mantiene el estado actual de rutas asignadas y desvíos activos por andén, ejecuta los cambios retornando el estado anterior y permite restaurar valores previos.
+  \item \textbf{Comandos concretos (AssignPlatformCommand y SetDetourCommand)}: Encapsulan los parámetros de la operación, guardan el estado previo antes de modificar el receptor y lo restauran al invocar \texttt{undo()}.
+  \item \textbf{Invocador (DispatchInvoker)}: Ejecuta instancias no nulas de \texttt{TransitCommand} y las apila en una estructura LIFO (\texttt{Deque}) para deshacer la última orden mediante \texttt{undoLast()}.
+  \item \textbf{Cliente (ClientCommand)}: Ofrece el flujo interactivo por consola con \texttt{CommonIO} para ejecutar órdenes, deshacer acciones y formatear respuestas con \texttt{LineBreakFormatter}.
+  \item \textbf{Punto de entrada (Main)}: Instancia \texttt{ClientCommand} y ejecuta el flujo por consola.
+\end{itemize}
+
+\subsection{Código de las clases}
+\begin{lstlisting}[caption={Interfaz \texttt{TransitCommand} y receptor \texttt{TerminalPlatformReceiver}}]
+package co.edu.udistrital.command;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public interface TransitCommand {
+
+    String FIELD_DELIMITER = "|";
+
+    String execute();
+
+    String undo();
+
+    String getDescription();
+}
+
+class TerminalPlatformReceiver {
+
+    private final Map<String, String> routeByPlatform = new LinkedHashMap<>();
+    private final Map<String, String> detourByPlatform = new LinkedHashMap<>();
+
+    public TerminalPlatformReceiver() {
+        routeByPlatform.put("ANDEN-1", "SIN_RUTA");
+        routeByPlatform.put("ANDEN-2", "SIN_RUTA");
+        routeByPlatform.put("ANDEN-3", "SIN_RUTA");
+
+        detourByPlatform.put("ANDEN-1", "NINGUNO");
+        detourByPlatform.put("ANDEN-2", "NINGUNO");
+        detourByPlatform.put("ANDEN-3", "NINGUNO");
+    }
+
+    public String assignRouteToPlatform(String platformId, String routeCode) {
+        String normalizedPlatform = validateNonBlank(platformId, "Identificador de anden").toUpperCase();
+        String normalizedRoute = validateNonBlank(routeCode, "Codigo de ruta").toUpperCase();
+        String previousRoute = routeByPlatform.getOrDefault(normalizedPlatform, "SIN_RUTA");
+        routeByPlatform.put(normalizedPlatform, normalizedRoute);
+        detourByPlatform.putIfAbsent(normalizedPlatform, "NINGUNO");
+        return previousRoute;
+    }
+
+    public void restorePlatformRoute(String platformId, String previousRoute) {
+        String normalizedPlatform = validateNonBlank(platformId, "Identificador de anden").toUpperCase();
+        String routeToRestore = (previousRoute == null || previousRoute.isBlank()) ? "SIN_RUTA" : previousRoute.trim();
+        routeByPlatform.put(normalizedPlatform, routeToRestore);
+    }
+
+    public String setPlatformDetour(String platformId, String detourRoute) {
+        String normalizedPlatform = validateNonBlank(platformId, "Identificador de anden").toUpperCase();
+        String normalizedDetour = validateNonBlank(detourRoute, "Desvio temporal").toUpperCase();
+        String previousDetour = detourByPlatform.getOrDefault(normalizedPlatform, "NINGUNO");
+        detourByPlatform.put(normalizedPlatform, normalizedDetour);
+        routeByPlatform.putIfAbsent(normalizedPlatform, "SIN_RUTA");
+        return previousDetour;
+    }
+
+    public void restorePlatformDetour(String platformId, String previousDetour) {
+        String normalizedPlatform = validateNonBlank(platformId, "Identificador de anden").toUpperCase();
+        String detourToRestore = (previousDetour == null || previousDetour.isBlank()) ? "NINGUNO" : previousDetour.trim();
+        detourByPlatform.put(normalizedPlatform, detourToRestore);
+    }
+
+    public String getRouteForPlatform(String platformId) {
+        if (platformId == null || platformId.isBlank()) {
+            return "SIN_RUTA";
+        }
+        return routeByPlatform.getOrDefault(platformId.trim().toUpperCase(), "SIN_RUTA");
+    }
+
+    public String getDetourForPlatform(String platformId) {
+        if (platformId == null || platformId.isBlank()) {
+            return "NINGUNO";
+        }
+        return detourByPlatform.getOrDefault(platformId.trim().toUpperCase(), "NINGUNO");
+    }
+
+    public Map<String, String> getRouteByPlatform() {
+        return Collections.unmodifiableMap(routeByPlatform);
+    }
+
+    public Map<String, String> getDetourByPlatform() {
+        return Collections.unmodifiableMap(detourByPlatform);
+    }
+
+    public String toRawStateString() {
+        StringBuilder sb = new StringBuilder("Estado Andenes");
+        for (Map.Entry<String, String> entry : routeByPlatform.entrySet()) {
+            String platform = entry.getKey();
+            String route = entry.getValue();
+            String detour = detourByPlatform.getOrDefault(platform, "NINGUNO");
+            sb.append(TransitCommand.FIELD_DELIMITER)
+                    .append(platform)
+                    .append(" [Ruta: ").append(route)
+                    .append(" | Desvio: ").append(detour).append("]");
+        }
+        return sb.toString();
+    }
+
+    private static String validateNonBlank(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " no puede ser nulo o vacio.");
+        }
+        return value.trim();
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Comandos concretos \texttt{AssignPlatformCommand} y \texttt{SetDetourCommand}}]
+package co.edu.udistrital.command;
+
+public class AssignPlatformCommand implements TransitCommand {
+
+    private final TerminalPlatformReceiver receiver;
+    private final String platformId;
+    private final String newRouteCode;
+    private String previousRouteCode;
+    private boolean executed;
+
+    public AssignPlatformCommand(TerminalPlatformReceiver receiver, String platformId, String routeCode) {
+        if (receiver == null) {
+            throw new IllegalArgumentException("El receptor de andenes no puede ser nulo.");
+        }
+        if (platformId == null || platformId.isBlank()) {
+            throw new IllegalArgumentException("El identificador de anden no puede ser nulo o vacio.");
+        }
+        if (routeCode == null || routeCode.isBlank()) {
+            throw new IllegalArgumentException("El codigo de ruta no puede ser nulo o vacio.");
+        }
+        this.receiver = receiver;
+        this.platformId = platformId.trim().toUpperCase();
+        this.newRouteCode = routeCode.trim().toUpperCase();
+    }
+
+    @Override
+    public String execute() {
+        this.previousRouteCode = receiver.assignRouteToPlatform(platformId, newRouteCode);
+        this.executed = true;
+        return "Accion: ASIGNAR_ANDEN"
+                + FIELD_DELIMITER + "Anden: " + platformId
+                + FIELD_DELIMITER + "Ruta Anterior: " + previousRouteCode
+                + FIELD_DELIMITER + "Ruta Nueva: " + newRouteCode;
+    }
+
+    @Override
+    public String undo() {
+        if (!executed) {
+            throw new IllegalStateException("No se puede deshacer una orden de asignacion que no ha sido ejecutada.");
+        }
+        receiver.restorePlatformRoute(platformId, previousRouteCode);
+        this.executed = false;
+        return "Accion: DESHACER_ASIGNACION"
+                + FIELD_DELIMITER + "Anden: " + platformId
+                + FIELD_DELIMITER + "Ruta Restaurada: " + previousRouteCode;
+    }
+
+    @Override
+    public String getDescription() {
+        return "Asignar ruta " + newRouteCode + " a " + platformId;
+    }
+}
+
+class SetDetourCommand implements TransitCommand {
+
+    private final TerminalPlatformReceiver receiver;
+    private final String platformId;
+    private final String detourRoute;
+    private String previousDetour;
+    private boolean executed;
+
+    public SetDetourCommand(TerminalPlatformReceiver receiver, String platformId, String detourRoute) {
+        if (receiver == null) {
+            throw new IllegalArgumentException("El receptor de andenes no puede ser nulo.");
+        }
+        if (platformId == null || platformId.isBlank()) {
+            throw new IllegalArgumentException("El identificador de anden no puede ser nulo o vacio.");
+        }
+        if (detourRoute == null || detourRoute.isBlank()) {
+            throw new IllegalArgumentException("El desvio temporal no puede ser nulo o vacio.");
+        }
+        this.receiver = receiver;
+        this.platformId = platformId.trim().toUpperCase();
+        this.detourRoute = detourRoute.trim().toUpperCase();
+    }
+
+    @Override
+    public String execute() {
+        this.previousDetour = receiver.setPlatformDetour(platformId, detourRoute);
+        this.executed = true;
+        return "Accion: ACTIVAR_DESVIO"
+                + FIELD_DELIMITER + "Anden: " + platformId
+                + FIELD_DELIMITER + "Desvio Anterior: " + previousDetour
+                + FIELD_DELIMITER + "Desvio Activo: " + detourRoute;
+    }
+
+    @Override
+    public String undo() {
+        if (!executed) {
+            throw new IllegalStateException("No se puede deshacer una orden de desvio que no ha sido ejecutada.");
+        }
+        receiver.restorePlatformDetour(platformId, previousDetour);
+        this.executed = false;
+        return "Accion: DESHACER_DESVIO"
+                + FIELD_DELIMITER + "Anden: " + platformId
+                + FIELD_DELIMITER + "Desvio Restaurado: " + previousDetour;
+    }
+
+    @Override
+    public String getDescription() {
+        return "Activar desvio " + detourRoute + " en " + platformId;
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Invocador \texttt{DispatchInvoker}, cliente \texttt{ClientCommand} y \texttt{Main}}]
+package co.edu.udistrital.command;
+
+import co.edu.udistrital.io.view.IIn;
+import co.edu.udistrital.io.view.IOFactory;
+import co.edu.udistrital.io.view.IOut;
+import co.edu.udistrital.io.view.LineBreakFormatter;
+import java.util.ArrayDeque;
+import java.util.Deque;
+
+public class DispatchInvoker {
+
+    private final Deque<TransitCommand> undoHistory = new ArrayDeque<>();
+
+    public String executeCommand(TransitCommand command) {
+        if (command == null) {
+            throw new IllegalArgumentException("El comando a ejecutar no puede ser nulo.");
+        }
+        String result = command.execute();
+        undoHistory.push(command);
+        return result;
+    }
+
+    public String undoLast() {
+        if (undoHistory.isEmpty()) {
+            throw new IllegalStateException("No hay ordenes en el historial para deshacer.");
+        }
+        TransitCommand lastCommand = undoHistory.pop();
+        return lastCommand.undo();
+    }
+
+    public boolean canUndo() {
+        return !undoHistory.isEmpty();
+    }
+
+    public int getHistorySize() {
+        return undoHistory.size();
+    }
+}
+
+class ClientCommand {
+
+    private final IIn input;
+    private final IOut output;
+    private final TerminalPlatformReceiver receiver;
+    private final DispatchInvoker invoker;
+
+    public ClientCommand() {
+        this(new IOFactory(), new TerminalPlatformReceiver(), new DispatchInvoker());
+    }
+
+    public ClientCommand(IOFactory ioFactory, TerminalPlatformReceiver receiver, DispatchInvoker invoker) {
+        if (ioFactory == null || receiver == null || invoker == null) {
+            throw new IllegalArgumentException("Las dependencias de ClientCommand no pueden ser nulas.");
+        }
+        this.input = ioFactory.consoleIn();
+        this.output = ioFactory.consoleOut();
+        this.receiver = receiver;
+        this.invoker = invoker;
+    }
+
+    public TerminalPlatformReceiver getReceiver() {
+        return receiver;
+    }
+
+    public DispatchInvoker getInvoker() {
+        return invoker;
+    }
+
+    public void run() {
+        output.showLine("=== Control de Andenes y Desvios en Terminal (Patron Command) ===");
+        boolean running = true;
+        while (running) {
+            output.showLine("Estado actual: " + receiver.toRawStateString());
+            output.showLine("1. Asignar ruta a anden | 2. Activar desvio temporal | 3. Deshacer (Undo) | 4. Salir");
+            output.show("Seleccione opcion: ");
+            String option = input.nextLine().trim();
+
+            try {
+                if ("1".equals(option)) {
+                    output.show("Ingrese anden (ej. ANDEN-1): ");
+                    String platform = input.nextLine().trim();
+                    output.show("Ingrese codigo de ruta (ej. T12): ");
+                    String route = input.nextLine().trim();
+
+                    String rawResult = invoker.executeCommand(new AssignPlatformCommand(receiver, platform, route));
+                    output.showLine("=== ORDEN EJECUTADA ===");
+                    output.showLine(LineBreakFormatter.format(rawResult, TransitCommand.FIELD_DELIMITER));
+                } else if ("2".equals(option)) {
+                    output.show("Ingrese anden (ej. ANDEN-1): ");
+                    String platform = input.nextLine().trim();
+                    output.show("Ingrese desvio temporal (ej. DESVIO-CALLE-100): ");
+                    String detour = input.nextLine().trim();
+
+                    String rawResult = invoker.executeCommand(new SetDetourCommand(receiver, platform, detour));
+                    output.showLine("=== DESVIO ACTIVADO ===");
+                    output.showLine(LineBreakFormatter.format(rawResult, TransitCommand.FIELD_DELIMITER));
+                } else if ("3".equals(option)) {
+                    String rawUndo = invoker.undoLast();
+                    output.showLine("=== ORDEN DESHECHA ===");
+                    output.showLine(LineBreakFormatter.format(rawUndo, Transit
