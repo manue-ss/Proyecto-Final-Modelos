@@ -8,8 +8,23 @@
     </parent>
     <artifactId>Adapter</artifactId>
     <packaging>jar</packaging>
+    <name>Adapter</name>
     <properties>
-        <maven.compiler.release>26</maven.compiler.release>
-        <exec.mainClass>co.edu.udistrital.adapter.Adapter</exec.mainClass>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <maven.compiler.release>25</maven.compiler.release>
+        <exec.mainClass>co.edu.udistrital.adapter.Main</exec.mainClass>
     </properties>
+    <dependencies>
+        <dependency>
+            <groupId>co.edu.udistrital</groupId>
+            <artifactId>CommonIO</artifactId>
+            <version>1.0-SNAPSHOT</version>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.10.2</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
 </project>

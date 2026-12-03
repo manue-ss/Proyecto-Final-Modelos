@@ -1,0 +1,280 @@
+\section{Patrón Estructural: Adapter}
+\label{sec:patron_adapter}
+
+\subsection{Situación problema}
+El sistema central de recaudo de transporte requiere cobrar pasajes a través de una interfaz común y predecible denominada \texttt{FareCollector}. Sin embargo, en los vehículos y estaciones de operación coexisten dispositivos y servicios externos que ya cuentan con firmas, unidades y códigos de respuesta propios: un validador QR de operador alimentador (\texttt{ExternalQrTransitApi}) que recibe el valor en centavos y un código de ruta, y una lectora legada de tarjetas por contacto (\texttt{LegacyContactCardValidator}) que debita el importe directo y retorna un estado numérico.
+
+\subsection{Pregunta problema}
+¿Cómo puede el sistema central de recaudo unificar el cobro de pasajes sobre validadores externos y legados con interfaces incompatibles sin modificar sus implementaciones ni llenar el cliente de condicionales?
+
+\subsection{Solución mediante el patrón Adapter}
+El patrón Adapter introduce adaptadores intermedios (\texttt{QrTransitAdapter} y \texttt{LegacyCardAdapter}) que implementan la interfaz objetivo \texttt{FareCollector} y traducen cada llamada hacia la API específica sin alterar las clases adaptadas. De este modo, el cliente opera de forma uniforme sobre cualquier recolector, conservando las cadenas crudas delimitadas por \texttt{"|"} y delegando el formateo y la interacción de consola a \texttt{LineBreakFormatter} y \texttt{CommonIO}.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[0.6\linewidth]{Adapter/docs/Adapter_p.drawio.png}
+  \caption{Diagrama de clases del patrón Adapter}
+  \label{fig:diagrama_adapter}
+\end{figure}
+El diagrama presenta la estructura del módulo \texttt{co.edu.udistrital.adapter}, mostrando la interfaz objetivo \texttt{FareCollector}, los adaptadores \texttt{QrTransitAdapter} y \texttt{LegacyCardAdapter}, las clases adaptadas independientes, la fachada cliente \texttt{ClientAdapter} y \texttt{Main}.
+
+\subsection{Rol de las clases en el código y el diagrama}
+La arquitectura desacopla la lógica de recaudo del cliente respecto a los protocolos particulares de cada dispositivo mediante adaptadores que validan y normalizan entradas y respuestas, mientras \texttt{CommonIO} (\texttt{IIn}, \texttt{IOut}, \texttt{IOFactory}) gestiona la entrada y salida por consola.
+
+\begin{itemize}
+  \item \textbf{Interfaz objetivo (FareCollector)}: Define el contrato uniforme \texttt{collectFare(String, double)}, el nombre del validador mediante \texttt{getValidatorName()} y el delimitador \texttt{FIELD\_DELIMITER = "|"}.
+  \item \textbf{Clase adaptada QR (ExternalQrTransitApi)}: Clase externa adaptada (sin implementar \texttt{FareCollector}) que autoriza pagos QR recibiendo payload, monto en centavos y código de ruta, retornando un código de estado textual.
+  \item \textbf{Clase adaptada legada (LegacyContactCardValidator)}: Clase externa legada adaptada (sin implementar \texttt{FareCollector}) que debita tarjetas de contacto por serial y valor, retornando un código numérico de operación.
+  \item \textbf{Adaptador QR (QrTransitAdapter)}: Implementa \texttt{FareCollector}, valida entradas, convierte el monto a centavos enteros, invoca \texttt{ExternalQrTransitApi} y construye el comprobante crudo delimitado.
+  \item \textbf{Adaptador legado (LegacyCardAdapter)}: Implementa \texttt{FareCollector}, valida entradas, invoca \texttt{LegacyContactCardValidator} y normaliza el resultado numérico en un comprobante delimitado.
+  \item \textbf{Cliente (ClientAdapter)}: Administra las opciones de validador, permite intercambiar recolectores de forma transparente, formatea la salida con \texttt{LineBreakFormatter} y usa \texttt{CommonIO}.
+  \item \textbf{Punto de entrada (Main)}: Instancia \texttt{ClientAdapter} y ejecuta el flujo interactivo por consola.
+\end{itemize}
+
+\subsection{Código de las clases}
+\begin{lstlisting}[caption={Interfaz objetivo \texttt{FareCollector}}]
+package co.edu.udistrital.adapter;
+
+public interface FareCollector {
+
+    String FIELD_DELIMITER = "|";
+
+    String collectFare(String credentialId, double amount);
+
+    String getValidatorName();
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Clases adaptadas \texttt{ExternalQrTransitApi} y \texttt{LegacyContactCardValidator}}]
+package co.edu.udistrital.adapter;
+
+public class ExternalQrTransitApi {
+
+    private String lastQrPayload;
+    private int lastCentsCharged;
+    private String lastRouteCode;
+
+    public String authorizeQrPayment(String qrPayload, int amountCents, String routeCode) {
+        if (qrPayload == null || qrPayload.isBlank()) {
+            throw new IllegalArgumentException("El codigo QR no puede ser nulo o vacio.");
+        }
+        if (amountCents <= 0) {
+            throw new IllegalArgumentException("El monto en centavos debe ser mayor que cero.");
+        }
+        if (routeCode == null || routeCode.isBlank()) {
+            throw new IllegalArgumentException("El codigo de ruta no puede ser nulo o vacio.");
+        }
+        this.lastQrPayload = qrPayload.trim();
+        this.lastCentsCharged = amountCents;
+        this.lastRouteCode = routeCode.trim();
+        return "QR_200_OK";
+    }
+
+    public String getLastQrPayload() {
+        return lastQrPayload;
+    }
+
+    public int getLastCentsCharged() {
+        return lastCentsCharged;
+    }
+
+    public String getLastRouteCode() {
+        return lastRouteCode;
+    }
+}
+
+class LegacyContactCardValidator {
+
+    private String lastCardSerial;
+    private double lastDebitedAmount;
+    private int lastStatusCode;
+
+    public int debitContactCard(String cardSerial, double fareValue) {
+        if (cardSerial == null || cardSerial.isBlank()) {
+            throw new IllegalArgumentException("El serial de tarjeta no puede ser nulo o vacio.");
+        }
+        if (fareValue <= 0) {
+            throw new IllegalArgumentException("El valor del pasaje debe ser mayor que cero.");
+        }
+        this.lastCardSerial = cardSerial.trim();
+        this.lastDebitedAmount = fareValue;
+        this.lastStatusCode = 0;
+        return lastStatusCode;
+    }
+
+    public String getLastCardSerial() {
+        return lastCardSerial;
+    }
+
+    public double getLastDebitedAmount() {
+        return lastDebitedAmount;
+    }
+
+    public int getLastStatusCode() {
+        return lastStatusCode;
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Adaptadores \texttt{QrTransitAdapter} y \texttt{LegacyCardAdapter}}]
+package co.edu.udistrital.adapter;
+
+public class QrTransitAdapter implements FareCollector {
+
+    public static final String DEFAULT_FEEDER_ROUTE = "ALIM-01";
+
+    private final ExternalQrTransitApi qrApi;
+    private final String feederRouteCode;
+
+    public QrTransitAdapter(ExternalQrTransitApi qrApi) {
+        this(qrApi, DEFAULT_FEEDER_ROUTE);
+    }
+
+    public QrTransitAdapter(ExternalQrTransitApi qrApi, String feederRouteCode) {
+        if (qrApi == null) {
+            throw new IllegalArgumentException("El validador QR externo (adaptee) no puede ser nulo.");
+        }
+        if (feederRouteCode == null || feederRouteCode.isBlank()) {
+            throw new IllegalArgumentException("El codigo de ruta alimentadora no puede ser nulo o vacio.");
+        }
+        this.qrApi = qrApi;
+        this.feederRouteCode = feederRouteCode.trim();
+    }
+
+    @Override
+    public String collectFare(String credentialId, double amount) {
+        if (credentialId == null || credentialId.isBlank()) {
+            throw new IllegalArgumentException("La credencial del pasajero no puede ser nula o vacia.");
+        }
+        if (amount <= 0) {
+            throw new IllegalArgumentException("El monto del pasaje debe ser mayor que cero.");
+        }
+        int amountCents = (int) Math.round(amount * 100.0);
+        if (amountCents <= 0) {
+            throw new IllegalArgumentException("El monto del pasaje debe ser mayor que cero.");
+        }
+        String externalCode = qrApi.authorizeQrPayment(credentialId.trim(), amountCents, feederRouteCode);
+        return "Validador: " + getValidatorName()
+                + FIELD_DELIMITER + "Credencial QR: " + credentialId.trim()
+                + FIELD_DELIMITER + "Ruta: " + feederRouteCode
+                + FIELD_DELIMITER + "Monto: $" + String.format("%.0f", amount)
+                + FIELD_DELIMITER + "Centavos Enviados: " + amountCents
+                + FIELD_DELIMITER + "Estado Externo: " + externalCode;
+    }
+
+    @Override
+    public String getValidatorName() {
+        return "Validador QR Alimentador";
+    }
+}
+
+class LegacyCardAdapter implements FareCollector {
+
+    private final LegacyContactCardValidator legacyValidator;
+
+    public LegacyCardAdapter(LegacyContactCardValidator legacyValidator) {
+        if (legacyValidator == null) {
+            throw new IllegalArgumentException("La lectora legada de tarjeta (adaptee) no puede ser nula.");
+        }
+        this.legacyValidator = legacyValidator;
+    }
+
+    @Override
+    public String collectFare(String credentialId, double amount) {
+        if (credentialId == null || credentialId.isBlank()) {
+            throw new IllegalArgumentException("La credencial del pasajero no puede ser nula o vacia.");
+        }
+        if (amount <= 0) {
+            throw new IllegalArgumentException("El monto del pasaje debe ser mayor que cero.");
+        }
+        int statusCode = legacyValidator.debitContactCard(credentialId.trim(), amount);
+        String statusText = (statusCode == 0) ? "APROBADO_LEGADO (0)" : "RECHAZADO_LEGADO (" + statusCode + ")";
+        return "Validador: " + getValidatorName()
+                + FIELD_DELIMITER + "Tarjeta: " + credentialId.trim()
+                + FIELD_DELIMITER + "Monto: $" + String.format("%.0f", amount)
+                + FIELD_DELIMITER + "Resultado Lectora: " + statusText;
+    }
+
+    @Override
+    public String getValidatorName() {
+        return "Lectora Legada de Contacto";
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Fachada \texttt{ClientAdapter} y punto de entrada \texttt{Main}}]
+package co.edu.udistrital.adapter;
+
+import co.edu.udistrital.io.view.IIn;
+import co.edu.udistrital.io.view.IOFactory;
+import co.edu.udistrital.io.view.IOut;
+import co.edu.udistrital.io.view.LineBreakFormatter;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+public class ClientAdapter {
+
+    private final IIn input;
+    private final IOut output;
+    private final Map<String, FareCollector> collectorsByOption;
+
+    public ClientAdapter() {
+        this(new IOFactory());
+    }
+
+    public ClientAdapter(IOFactory ioFactory) {
+        if (ioFactory == null) {
+            throw new IllegalArgumentException("La fabrica de E/S no puede ser nula.");
+        }
+        this.input = ioFactory.consoleIn();
+        this.output = ioFactory.consoleOut();
+        this.collectorsByOption = createDefaultCollectors();
+    }
+
+    public ClientAdapter(IIn input, IOut output) {
+        if (input == null || output == null) {
+            throw new IllegalArgumentException("Las entradas y salidas no pueden ser nulas.");
+        }
+        this.input = input;
+        this.output = output;
+        this.collectorsByOption = createDefaultCollectors();
+    }
+
+    public String processFare(FareCollector collector, String credentialId, double amount) {
+        if (collector == null) {
+            throw new IllegalArgumentException("El recolector de tarifa no puede ser nulo.");
+        }
+        return collector.collectFare(credentialId, amount);
+    }
+
+    public String processFareByOption(String option, String credentialId, double amount) {
+        FareCollector collector = (option != null) ? collectorsByOption.get(option.trim()) : null;
+        if (collector == null) {
+            throw new IllegalArgumentException("Opcion de validador no valida: " + option);
+        }
+        return processFare(collector, credentialId, amount);
+    }
+
+    public void run() {
+        try {
+            output.showLine("=== Recaudo Unificado de Pasajes (Patron Adapter) ===");
+            output.showLine("Seleccione validador (1: QR Operador Alimentador | 2: Tarjeta Contacto Legada):");
+            String option = input.nextLine().trim();
+
+            output.show("Ingrese codigo QR o serial de tarjeta: ");
+            String credential = input.nextLine().trim();
+
+            output.show("Ingrese monto del pasaje: ");
+            double amount = input.nextDouble();
+
+            String rawReceipt = processFareByOption(option, credential, amount);
+            output.showLine("=== COMPROBANTE DE COBRO ===");
+            output.showLine(LineBreakFormatter.format(rawReceipt, FareCollector.FIELD_DELIMITER));
+        } catch (IllegalArgumentException ex) {
+            output.showError(ex.getMessage());
+        }
+    }
+
+    private static Map<String, FareCollector> createDefaultCollectors() {
+        Map<String, FareCollector> map = new LinkedHashMap<>();
