@@ -1,22 +1,49 @@
-// Archivo: Main.java | Paquete: co.edu.udistrital.visitor
 package co.edu.udistrital.visitor;
 
+import co.edu.udistrital.io.view.IIn;
+import co.edu.udistrital.io.view.IOFactory;
+import co.edu.udistrital.io.view.IOut;
+import co.edu.udistrital.visitor.controller.Client;
+import co.edu.udistrital.visitor.model.IVehicleVisitor;
+import co.edu.udistrital.visitor.model.ServiceCenterFleet;
+import co.edu.udistrital.visitor.model.WheelRegistry;
+import co.edu.udistrital.visitor.view.IVisitorView;
+import co.edu.udistrital.visitor.view.VisitorConsoleMenu;
+import co.edu.udistrital.visitor.view.VisitorConsoleView;
+
+import java.util.Properties;
+
 /**
- * Punto de entrada interno de verificación (package-private) que comprueba
- * la activación de la fachada pública ClientVisitor y sus trazas de control por consola.
+ * Raíz de composición y lanzador único de la aplicación Visitor.
  */
-class Main {
+public class Main {
 
+    /**
+     * Carga la configuración externa, ensambla las capas del módulo e inicia
+     * la vista interactiva.
+     *
+     * @param args argumentos de línea de comandos
+     */
     public static void main(String[] args) {
-        ClientVisitor facade = new ClientVisitor();
+        ConfigLoader loader = new ConfigLoader();
+        Properties properties = loader.loadProperties();
+        WheelRegistry wheelCatalog = new WheelRegistry(loader.loadWheelSpecs());
 
-        facade.createBus("BUS101", 60.0, 20.0, 2);
-        facade.createUber("UBR202", 12.0, 4.0, 2);
-        facade.createMotorcycle("MOT303", 4.0, 1.5, 1);
+        ServiceCenterFleet fleet = loader.createFleet(properties, wheelCatalog);
+        IVehicleVisitor gasStation =
+                loader.createGasStationVisitor(properties);
+        IVehicleVisitor workshop =
+                loader.createMechanicWorkshopVisitor(properties);
 
-        facade.executeGasStation("BUS101");
-        facade.executeWorkshop("BUS101");
-        facade.executeGasStationOnAll();
-        facade.executeWorkshopOnAll();
+        IOFactory ioFactory = new IOFactory();
+        IIn in = ioFactory.consoleIn();
+        IOut out = ioFactory.consoleOut();
+
+        IVisitorView view = new VisitorConsoleView(out);
+        Client client = new Client(
+                fleet, wheelCatalog, gasStation, workshop, view);
+        VisitorConsoleMenu menu = new VisitorConsoleMenu(client, in, out);
+
+        menu.start();
     }
 }
