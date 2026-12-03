@@ -1,0 +1,272 @@
+classDiagram
+    direction TB
+
+    class Main {
+        -CONFIG_RESOURCE: String$
+        +main(args: String[]) void$
+        -launch() void
+        -loadConfig() Properties
+        -requireProperty(properties: Properties, key: String) String
+    }
+
+    class Client {
+        -validator: IStationValidator
+        -view: IInterpreterView
+        +showActivePolicy() void
+        +updatePolicy(policyName: String, ruleText: String) void
+        +registerTrip(cardCode: String, stationName: String, fareZone: String, timeSlot: String, dayType: String) void
+        +validateRegisteredTrip(cardCode: String) void
+        +validateAllRegisteredTrips() void
+        +validateAdHocTrip(cardCode: String, stationName: String, fareZone: String, timeSlot: String, dayType: String) void
+        +interpretCustomRule(ruleText: String, cardCode: String, stationName: String, fareZone: String, timeSlot: String, dayType: String) void
+        +listRegisteredTrips() void
+        -execute(action: Runnable) void
+    }
+
+    class IStationValidator {
+        <<Interface>>
+        +getActivePolicy() PolicySnapshot
+        +updatePolicy(policyName: String, ruleText: String) PolicySnapshot
+        +registerTrip(cardCode: String, stationName: String, fareZone: String, timeSlot: String, dayType: String) TravelContext
+        +getRegisteredTrips() List~TravelContext~
+        +evaluateRegisteredTrip(cardCode: String) EvaluationResult
+        +evaluateAllRegisteredTrips() List~EvaluationResult~
+        +evaluateAdHocTrip(cardCode: String, stationName: String, fareZone: String, timeSlot: String, dayType: String) EvaluationResult
+        +evaluateCustomRule(ruleText: String, cardCode: String, stationName: String, fareZone: String, timeSlot: String, dayType: String) CustomEvaluation
+    }
+
+    class IRuleParser {
+        <<Interface>>
+        +parse(ruleText: String) IAccessExpression
+    }
+
+    class IAccessExpression {
+        <<Interface>>
+        +interpret(context: TravelContext) boolean
+        +toGrammarString() String
+    }
+
+    class IInterpreterView {
+        <<Interface>>
+        +showPolicy(policy: PolicySnapshot, updated: boolean) void
+        +showTripRegistered(context: TravelContext) void
+        +showRegisteredTrips(trips: List~TravelContext~) void
+        +showEvaluations(results: List~EvaluationResult~) void
+        +showCustomRuleEvaluation(evaluation: CustomEvaluation) void
+        +showError(errorMessage: String) void
+    }
+
+    class IIn {
+        <<Interface, co.edu.udistrital.io.view>>
+    }
+
+    class IOut {
+        <<Interface, co.edu.udistrital.io.view>>
+    }
+
+    class ConsoleMenu {
+        -OPERATORS_HINT: String$
+        -client: Client
+        -in: IIn
+        -out: IOut
+        -options: Map~Integer, MenuOption~
+        +start() void
+        -buildMenuOptions() Map~Integer, MenuOption~
+        -printMenu() void
+        -dispatchOption(option: int) boolean
+        -handleUpdatePolicy() void
+        -handleRegisterTrip() void
+        -handleValidateRegisteredTrip() void
+        -handleValidateAdHocTrip() void
+        -handleInterpretCustomRule() void
+        -handleExit() boolean
+        -promptTripData() TripInput
+        -promptLine(prompt: String) String
+    }
+
+    class MenuOption {
+        <<record>>
+        -label: String
+        -action: BooleanSupplier
+        -of(label: String, action: Runnable) MenuOption$
+    }
+
+    class TripInput {
+        <<record>>
+        -cardCode: String
+        -stationName: String
+        -fareZone: String
+        -timeSlot: String
+        -dayType: String
+    }
+
+    class ConsoleInterpreterView {
+        -SEPARATOR: String$
+        -DECISION_AUTHORIZED: String$
+        -DECISION_DENIED: String$
+        -out: IOut
+        +showPolicy(policy: PolicySnapshot, updated: boolean) void
+        +showTripRegistered(context: TravelContext) void
+        +showRegisteredTrips(trips: List~TravelContext~) void
+        +showEvaluations(results: List~EvaluationResult~) void
+        +showCustomRuleEvaluation(evaluation: CustomEvaluation) void
+        +showError(errorMessage: String) void
+        -showEmptyRegistry() void
+        -showTripFields(context: TravelContext) void
+        -formatDecision(authorized: boolean) String
+    }
+
+    class EvaluationResult {
+        <<record>>
+        -policy: PolicySnapshot
+        -context: TravelContext
+        -authorized: boolean
+    }
+
+    class CustomEvaluation {
+        <<record>>
+        -canonicalGrammar: String
+        -context: TravelContext
+        -authorized: boolean
+    }
+
+    class PolicySnapshot {
+        <<record>>
+        -validatorId: String
+        -policyName: String
+        -canonicalGrammar: String
+    }
+
+    class TravelContext {
+        <<record>>
+        -cardCode: String
+        -stationName: String
+        -fareZone: String
+        -timeSlot: String
+        -dayType: String
+        +hasToken(token: String) boolean
+        ~hasToken(token: RuleToken) boolean
+        -normalize(raw: String, fieldName: String) String
+    }
+
+    class RuleToken {
+        <<record>>
+        -value: String
+        ~AND: String$
+        ~OR: String$
+        ~NOT: String$
+        ~OPEN_PAREN: String$
+        ~CLOSE_PAREN: String$
+        ~OPEN_PAREN_CHAR: char$
+        ~CLOSE_PAREN_CHAR: char$
+        -TOKEN_PATTERN: Pattern$
+        -RESERVED_SYMBOLS: Set~String~$
+    }
+
+    class StationValidator {
+        -validatorId: String
+        -parser: IRuleParser
+        -registeredTrips: Map~String, TravelContext~
+        -activePolicy: PolicySnapshot
+        -activeExpression: IAccessExpression
+        +getActivePolicy() PolicySnapshot
+        +updatePolicy(policyName: String, ruleText: String) PolicySnapshot
+        +registerTrip(cardCode: String, stationName: String, fareZone: String, timeSlot: String, dayType: String) TravelContext
+        +getRegisteredTrips() List~TravelContext~
+        +evaluateRegisteredTrip(cardCode: String) EvaluationResult
+        +evaluateAllRegisteredTrips() List~EvaluationResult~
+        +evaluateAdHocTrip(cardCode: String, stationName: String, fareZone: String, timeSlot: String, dayType: String) EvaluationResult
+        +evaluateCustomRule(ruleText: String, cardCode: String, stationName: String, fareZone: String, timeSlot: String, dayType: String) CustomEvaluation
+        -applyPolicy(policyName: String, ruleText: String) PolicySnapshot
+        -evaluateContext(context: TravelContext) EvaluationResult
+    }
+
+    class BooleanRuleParser {
+        +parse(ruleText: String) IAccessExpression
+        -tokenize(ruleText: String) List~String~
+        -flushToken(currentToken: StringBuilder, tokens: List~String~) void
+        -parseOrExpression(tokens: List~String~, cursor: int[]) IAccessExpression
+        -parseAndExpression(tokens: List~String~, cursor: int[]) IAccessExpression
+        -parseNotExpression(tokens: List~String~, cursor: int[]) IAccessExpression
+        -parsePrimaryExpression(tokens: List~String~, cursor: int[]) IAccessExpression
+    }
+
+    class TerminalTokenExpression {
+        -token: RuleToken
+        +interpret(context: TravelContext) boolean
+        +toGrammarString() String
+    }
+
+    class AndExpression {
+        -leftExpression: IAccessExpression
+        -rightExpression: IAccessExpression
+        +interpret(context: TravelContext) boolean
+        +toGrammarString() String
+    }
+
+    class OrExpression {
+        -leftExpression: IAccessExpression
+        -rightExpression: IAccessExpression
+        +interpret(context: TravelContext) boolean
+        +toGrammarString() String
+    }
+
+    class NotExpression {
+        -targetExpression: IAccessExpression
+        +interpret(context: TravelContext) boolean
+        +toGrammarString() String
+    }
+
+    Main ..> ConsoleMenu
+    Main ..> Client
+    Main ..> ConsoleInterpreterView
+    Main ..> StationValidator
+    Main ..> BooleanRuleParser
+
+    Client o-- IStationValidator
+    Client o-- IInterpreterView
+    Client <-- ConsoleMenu
+
+    ConsoleMenu --> IIn
+    ConsoleMenu --> IOut
+    ConsoleMenu "1" *-- "*" MenuOption
+    ConsoleMenu ..> TripInput
+
+    IInterpreterView <|.. ConsoleInterpreterView
+    ConsoleInterpreterView --> IOut
+
+    IStationValidator <|.. StationValidator
+    IRuleParser <|.. BooleanRuleParser
+    IRuleParser ..> IAccessExpression
+    IRuleParser --o StationValidator
+
+    IAccessExpression <|.. TerminalTokenExpression
+    IAccessExpression <|.. AndExpression
+    IAccessExpression <|.. OrExpression
+    IAccessExpression <|.. NotExpression
+    IAccessExpression ..> TravelContext
+    IAccessExpression <-- StationValidator
+    IAccessExpression --o AndExpression
+    IAccessExpression --o OrExpression
+    IAccessExpression --o NotExpression
+
+    EvaluationResult --> PolicySnapshot
+    EvaluationResult --> TravelContext
+    CustomEvaluation --> TravelContext
+    TravelContext ..> RuleToken
+
+    PolicySnapshot --* StationValidator
+    TravelContext "*" --* "1" StationValidator
+    EvaluationResult <.. StationValidator
+    CustomEvaluation <.. StationValidator
+
+    RuleToken --* TerminalTokenExpression
+    RuleToken <.. BooleanRuleParser
+    RuleToken <.. AndExpression
+    RuleToken <.. OrExpression
+    RuleToken <.. NotExpression
+
+    BooleanRuleParser ..> TerminalTokenExpression
+    BooleanRuleParser ..> AndExpression
+    BooleanRuleParser ..> OrExpression
+    BooleanRuleParser ..> NotExpression
