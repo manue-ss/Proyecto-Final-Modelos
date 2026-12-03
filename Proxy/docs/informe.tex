@@ -1,0 +1,287 @@
+\section{Patrón Estructural: Proxy}
+\label{sec:patron_proxy}
+
+\subsection{Situación problema}
+Consultar el catálogo maestro de rutas y tarifas directamente sobre la base central resulta costoso cuando se realizan lecturas repetidas en terminales, estaciones y puntos de atención. Al mismo tiempo, modificar tarifas es una operación crítica que solo debe permitirse a usuarios con rol \texttt{SUPERVISOR} y nunca a perfiles sin autorización como \texttt{PASSENGER}. Exponer \texttt{RealRouteCatalog} sin intermediarios satura las consultas frecuentes y deja sin control de permisos las operaciones de escritura.
+
+\subsection{Pregunta problema}
+¿Cómo puede el sistema reducir consultas repetidas al catálogo central de rutas mediante caché y restringir la actualización de tarifas según el rol del usuario sin modificar la implementación del catálogo real ni acoplar el cliente?
+
+\subsection{Solución mediante el patrón Proxy}
+El patrón Proxy introduce a \texttt{RouteCatalogProxy} como intermediario que implementa la interfaz común \texttt{RouteCatalog}, mantiene en caché las respuestas de \texttt{getRouteInfo(String)} para lecturas repetidas (\texttt{HIT} o \texttt{MISS}), invalida la entrada cacheada de la ruta cuando se modifica su tarifa y exige el rol \texttt{SUPERVISOR} antes de delegar escrituras a \texttt{RealRouteCatalog}. El módulo utiliza el delimitador \texttt{"|"} y delega la entrada/salida y el formateo de consola a \texttt{CommonIO} y \texttt{LineBreakFormatter}.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[0.7\linewidth]{Proxy/docs/Proxy_p.drawio.png}
+  \caption{Diagrama de clases del patrón Proxy}
+  \label{fig:diagrama_proxy}
+\end{figure}
+El diagrama presenta la estructura del módulo \texttt{co.edu.udistrital.proxy}, incluyendo la interfaz \texttt{RouteCatalog}, el sujeto real \texttt{RealRouteCatalog}, el intermediario \texttt{RouteCatalogProxy}, la vista cliente \texttt{ClientProxy} y el punto de entrada \texttt{Main}.
+
+\subsection{Rol de las clases en el código y el diagrama}
+La arquitectura desacopla el acceso directo a la base central mediante un proxy que concentra la caché y la autorización por rol, mientras \texttt{CommonIO} (\texttt{IIn}, \texttt{IOut}, \texttt{IOFactory}) y \texttt{LineBreakFormatter} gestionan la interacción y presentación en consola.
+
+\begin{itemize}
+  \item \textbf{Interfaz de catálogo (RouteCatalog)}: Define \texttt{FIELD\_DELIMITER = "|"}, la consulta de información de ruta (\texttt{getRouteInfo}) y la actualización de tarifa sujeta a rol (\texttt{updateFare}).
+  \item \textbf{Sujeto real (RealRouteCatalog)}: Mantiene las rutas y tarifas en la base central simulada, contabiliza lecturas y escrituras centrales (\texttt{centralReadCount} y \texttt{centralWriteCount}) y ejecuta las operaciones efectivas.
+  \item \textbf{Proxy de protección y caché (RouteCatalogProxy)}: Envuelve a \texttt{RealRouteCatalog}, guarda respuestas en caché para lecturas repetidas (\texttt{HIT} / \texttt{MISS}), contabiliza aciertos de caché (\texttt{cacheHits}), valida que solo \texttt{SUPERVISOR} actualice tarifas y limpia la entrada cacheada de la ruta modificada.
+  \item \textbf{Cliente (ClientProxy)}: Gestiona el flujo interactivo por consola con \texttt{CommonIO} para iniciar sesión por rol, consultar rutas, actualizar tarifas y formatear salidas con \texttt{LineBreakFormatter}.
+  \item \textbf{Punto de entrada (Main)}: Instancia \texttt{ClientProxy} y ejecuta el flujo por consola.
+\end{itemize}
+
+\subsection{Código de las clases}
+\begin{lstlisting}[caption={Interfaz \texttt{RouteCatalog} y sujeto real \texttt{RealRouteCatalog}}]
+package co.edu.udistrital.proxy;
+
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+public interface RouteCatalog {
+
+    String FIELD_DELIMITER = "|";
+
+    String getRouteInfo(String routeCode);
+
+    String updateFare(String routeCode, double newFare, String role);
+}
+
+class RealRouteCatalog implements RouteCatalog {
+
+    private final Map<String, Double> faresByRoute = new HashMap<>();
+    private final Map<String, String> routeNamesByCode = new HashMap<>();
+    private int centralReadCount;
+    private int centralWriteCount;
+
+    public RealRouteCatalog() {
+        faresByRoute.put("T12", 2950.0);
+        routeNamesByCode.put("T12", "Portal Norte - Sur");
+
+        faresByRoute.put("A60", 2950.0);
+        routeNamesByCode.put("A60", "Calle 80 - Centro");
+
+        faresByRoute.put("ALIM-01", 1450.0);
+        routeNamesByCode.put("ALIM-01", "Alimentador Suba");
+    }
+
+    @Override
+    public String getRouteInfo(String routeCode) {
+        String normalizedCode = validateRouteCode(routeCode);
+        if (!faresByRoute.containsKey(normalizedCode)) {
+            throw new IllegalArgumentException("Ruta no encontrada en el catalogo central: " + normalizedCode);
+        }
+        centralReadCount++;
+        String routeName = routeNamesByCode.get(normalizedCode);
+        double fare = faresByRoute.get(normalizedCode);
+        return "Ruta: " + normalizedCode
+                + FIELD_DELIMITER + "Nombre: " + routeName
+                + FIELD_DELIMITER + "Tarifa: $" + String.format(Locale.ROOT, "%.0f", fare)
+                + FIELD_DELIMITER + "Origen: BASE_CENTRAL";
+    }
+
+    @Override
+    public String updateFare(String routeCode, double newFare, String role) {
+        String normalizedCode = validateRouteCode(routeCode);
+        validateRole(role);
+        if (newFare <= 0) {
+            throw new IllegalArgumentException("La nueva tarifa debe ser mayor que cero.");
+        }
+        if (!faresByRoute.containsKey(normalizedCode)) {
+            throw new IllegalArgumentException("Ruta no encontrada en el catalogo central: " + normalizedCode);
+        }
+        faresByRoute.put(normalizedCode, newFare);
+        centralWriteCount++;
+        return "Estado: TARIFA_ACTUALIZADA"
+                + FIELD_DELIMITER + "Ruta: " + normalizedCode
+                + FIELD_DELIMITER + "Nueva Tarifa: $" + String.format(Locale.ROOT, "%.0f", newFare)
+                + FIELD_DELIMITER + "Rol: " + role.trim().toUpperCase(Locale.ROOT);
+    }
+
+    public int getCentralReadCount() {
+        return centralReadCount;
+    }
+
+    public int getCentralWriteCount() {
+        return centralWriteCount;
+    }
+
+    private static String validateRouteCode(String routeCode) {
+        if (routeCode == null || routeCode.isBlank()) {
+            throw new IllegalArgumentException("El codigo de ruta no puede ser nulo o vacio.");
+        }
+        return routeCode.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static void validateRole(String role) {
+        if (role == null || role.isBlank()) {
+            throw new IllegalArgumentException("El rol del usuario no puede ser nulo o vacio.");
+        }
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Proxy de cache y control de acceso \texttt{RouteCatalogProxy}}]
+package co.edu.udistrital.proxy;
+
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+public class RouteCatalogProxy implements RouteCatalog {
+
+    public static final String SUPERVISOR_ROLE = "SUPERVISOR";
+    public static final String PASSENGER_ROLE = "PASSENGER";
+
+    private final RealRouteCatalog realCatalog;
+    private final Map<String, String> cacheByRoute = new HashMap<>();
+    private int cacheHits;
+
+    public RouteCatalogProxy(RealRouteCatalog realCatalog) {
+        if (realCatalog == null) {
+            throw new IllegalArgumentException("El catalogo real no puede ser nulo.");
+        }
+        this.realCatalog = realCatalog;
+    }
+
+    @Override
+    public String getRouteInfo(String routeCode) {
+        String normalizedCode = validateRouteCode(routeCode);
+        if (cacheByRoute.containsKey(normalizedCode)) {
+            cacheHits++;
+            return cacheByRoute.get(normalizedCode) + FIELD_DELIMITER + "Cache: HIT";
+        }
+        String info = realCatalog.getRouteInfo(normalizedCode);
+        cacheByRoute.put(normalizedCode, info);
+        return info + FIELD_DELIMITER + "Cache: MISS";
+    }
+
+    @Override
+    public String updateFare(String routeCode, double newFare, String role) {
+        String normalizedCode = validateRouteCode(routeCode);
+        String normalizedRole = validateRole(role);
+        if (newFare <= 0) {
+            throw new IllegalArgumentException("La nueva tarifa debe ser mayor que cero.");
+        }
+        if (!SUPERVISOR_ROLE.equals(normalizedRole)) {
+            throw new SecurityException(
+                    "Acceso denegado: el rol '" + normalizedRole + "' no tiene permiso para actualizar tarifas."
+            );
+        }
+        String result = realCatalog.updateFare(normalizedCode, newFare, normalizedRole);
+        cacheByRoute.remove(normalizedCode);
+        return result;
+    }
+
+    public int getCacheHits() {
+        return cacheHits;
+    }
+
+    public void clearCache() {
+        cacheByRoute.clear();
+    }
+
+    private static String validateRouteCode(String routeCode) {
+        if (routeCode == null || routeCode.isBlank()) {
+            throw new IllegalArgumentException("El codigo de ruta no puede ser nulo o vacio.");
+        }
+        return routeCode.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static String validateRole(String role) {
+        if (role == null || role.isBlank()) {
+            throw new IllegalArgumentException("El rol del usuario no puede ser nulo o vacio.");
+        }
+        return role.trim().toUpperCase(Locale.ROOT);
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Cliente \texttt{ClientProxy} y punto de entrada \texttt{Main}}]
+package co.edu.udistrital.proxy;
+
+import co.edu.udistrital.io.view.IIn;
+import co.edu.udistrital.io.view.IOFactory;
+import co.edu.udistrital.io.view.IOut;
+import co.edu.udistrital.io.view.LineBreakFormatter;
+import java.util.Locale;
+
+public class ClientProxy {
+
+    private final IIn input;
+    private final IOut output;
+    private final RouteCatalog catalog;
+
+    public ClientProxy() {
+        this(new IOFactory(), new RouteCatalogProxy(new RealRouteCatalog()));
+    }
+
+    public ClientProxy(IOFactory ioFactory, RouteCatalog catalog) {
+        if (ioFactory == null || catalog == null) {
+            throw new IllegalArgumentException("Las dependencias de ClientProxy no pueden ser nulas.");
+        }
+        this.input = ioFactory.consoleIn();
+        this.output = ioFactory.consoleOut();
+        this.catalog = catalog;
+    }
+
+    public RouteCatalog getCatalog() {
+        return catalog;
+    }
+
+    public void run() {
+        output.showLine("=== Catalogo Maestro de Rutas y Tarifas (Patron Proxy) ===");
+        output.show("Ingrese rol (PASSENGER o SUPERVISOR): ");
+        String role = input.nextLine().trim().toUpperCase(Locale.ROOT);
+
+        boolean running = true;
+        while (running) {
+            output.showLine("1. Consultar ruta | 2. Actualizar tarifa | 3. Cambiar rol | 4. Salir");
+            output.show("Seleccione opcion: ");
+            String option = input.nextLine().trim();
+
+            try {
+                if ("1".equals(option)) {
+                    output.show("Ingrese codigo de ruta (ej. T12, A60, ALIM-01): ");
+                    String code = input.nextLine().trim();
+                    String rawInfo = catalog.getRouteInfo(code);
+                    output.showLine("=== INFORMACION DE RUTA ===");
+                    output.showLine(LineBreakFormatter.format(rawInfo, RouteCatalog.FIELD_DELIMITER));
+                } else if ("2".equals(option)) {
+                    output.show("Ingrese codigo de ruta: ");
+                    String code = input.nextLine().trim();
+                    output.show("Ingrese nueva tarifa: ");
+                    double newFare = input.nextDouble();
+                    String rawUpdate = catalog.updateFare(code, newFare, role);
+                    output.showLine("=== ACTUALIZACION DE TARIFA ===");
+                    output.showLine(LineBreakFormatter.format(rawUpdate, RouteCatalog.FIELD_DELIMITER));
+                } else if ("3".equals(option)) {
+                    output.show("Nuevo rol (PASSENGER o SUPERVISOR): ");
+                    role = input.nextLine().trim().toUpperCase(Locale.ROOT);
+                } else if ("4".equals(option)) {
+                    running = false;
+                } else {
+                    output.showError("Opcion no valida: " + option);
+                }
+            } catch (IllegalArgumentException | SecurityException ex) {
+                output.showError(ex.getMessage());
+            }
+        }
+    }
+}
+
+class Main {
+
+    public static void main(String[] args) {
+        new ClientProxy().run();
+    }
+}
+\end{lstlisting}
+
+\subsection{Evidencias de ejecución}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[0.7\linewidth]{Proxy/docs/Captura de pantalla 2026-12-02 232911.png}
+  \caption{Prueba de ejecución del patrón Proxy}
+  \label{fig:prueba_proxy}
+\end{figure}
