@@ -1,0 +1,175 @@
+classDiagram
+    direction TB
+
+    class Main {
+        +main(args: String[]) void$
+    }
+
+    class Client {
+        -itinerary: Itinerary
+        -view: IItineraryView
+        -allStopsIterator: StopIterator
+        -accessibleStopsIterator: StopIterator
+        +addStop(code: String, name: String, zone: String, accessiblePmr: boolean) void
+        +startAllStopsTraversal() void
+        +nextAllStop() void
+        +startAccessibleStopsTraversal() void
+        +nextAccessibleStop() void
+        +showItineraryStatus() void
+        -advanceTraversal(iterator: StopIterator, mode: TraversalMode) void
+        -toViewData(stop: Stop) StopViewData
+    }
+
+    class Itinerary {
+        <<Interface>>
+        +addStop(stop: Stop) void
+        +getStopCount() int
+        +isEmpty() boolean
+        +createAllStopsIterator() StopIterator
+        +createAccessibleStopsIterator() StopIterator
+    }
+
+    class StopIterator {
+        <<Interface>>
+        +hasNext() boolean
+        +next() Stop
+    }
+
+    class IItineraryView {
+        <<Interface>>
+        +showStopAdded(stop: StopViewData, totalStops: int) void
+        +showTraversalStarted(mode: TraversalMode, hasNext: boolean) void
+        +showNextStop(mode: TraversalMode, stop: StopViewData, hasMore: boolean) void
+        +showTraversalExhausted(mode: TraversalMode) void
+        +showTraversalNotStarted(mode: TraversalMode) void
+        +showItineraryStatus(corridorName: String, totalStops: int, allActive: boolean, allHasNext: boolean, accessibleActive: boolean, accessibleHasNext: boolean) void
+        +showError(errorMessage: String) void
+    }
+
+    class IIn {
+        <<Interface, co.edu.udistrital.io.view>>
+    }
+
+    class IOut {
+        <<Interface, co.edu.udistrital.io.view>>
+    }
+
+    class ConsoleMenu {
+        -client: Client
+        -in: IIn
+        -out: IOut
+        -menuOptions: SequencedMap~Integer, MenuOption~
+        +start() void
+        -buildMenuOptions() SequencedMap~Integer, MenuOption~
+        -printMenu() void
+        -dispatchOption(optionNumber: int) boolean
+        -handleAddStop() void
+        -readYesNo(prompt: String) boolean
+        -handleExit() boolean
+    }
+
+    class MenuOption {
+        <<record>>
+        -header: String
+        -action: BooleanSupplier
+        -of(header: String, action: Runnable) MenuOption$
+    }
+
+    class ItineraryView {
+        -out: IOut
+        +showStopAdded(stop: StopViewData, totalStops: int) void
+        +showTraversalStarted(mode: TraversalMode, hasNext: boolean) void
+        +showNextStop(mode: TraversalMode, stop: StopViewData, hasMore: boolean) void
+        +showTraversalExhausted(mode: TraversalMode) void
+        +showTraversalNotStarted(mode: TraversalMode) void
+        +showItineraryStatus(corridorName: String, totalStops: int, allActive: boolean, allHasNext: boolean, accessibleActive: boolean, accessibleHasNext: boolean) void
+        +showError(errorMessage: String) void
+        -requireStop(stop: StopViewData) StopViewData
+        -requireMode(mode: TraversalMode) TraversalMode
+        -formatMode(mode: TraversalMode) String
+        -formatStop(stop: StopViewData) String
+        -formatCursorState(active: boolean, hasNext: boolean) String
+    }
+
+    class StopViewData {
+        <<record>>
+        -code: String
+        -name: String
+        -zone: String
+        -accessiblePmr: boolean
+        -requireNonBlank(value: String, message: String) String$
+    }
+
+    class TraversalMode {
+        <<enumeration>>
+        ALL_STOPS
+        ACCESSIBLE_PMR
+    }
+
+    class Stop {
+        -code: String
+        -name: String
+        -zone: String
+        -accessiblePmr: boolean
+        -requireNonBlank(value: String, errorMessage: String) String$
+        +equals(other: Object) boolean
+        +hashCode() int
+        +toString() String
+    }
+
+    class RouteItinerary {
+        -corridorName: String
+        -stops: List~Stop~
+        +addStop(stop: Stop) void
+        +getStopCount() int
+        +isEmpty() boolean
+        +createAllStopsIterator() StopIterator
+        +createAccessibleStopsIterator() StopIterator
+    }
+
+    class AllStopsIterator {
+        -stops: List~Stop~
+        -cursor: int
+        +hasNext() boolean
+        +next() Stop
+    }
+
+    class AccessibleStopsIterator {
+        -stops: List~Stop~
+        -cursor: int
+        +hasNext() boolean
+        +next() Stop
+        -advanceToNextAccessible() void
+    }
+
+    Main ..> ConsoleMenu
+    Main ..> Client
+    Main ..> ItineraryView
+    Main ..> RouteItinerary
+
+    ConsoleMenu --> Client
+    ConsoleMenu --> IIn
+    ConsoleMenu --> IOut
+    ConsoleMenu "1" *-- "*" MenuOption
+
+    Client o-- Itinerary
+    Client o-- IItineraryView
+    Client "1" --> "0..2" StopIterator
+    Client ..> Stop
+    Client ..> StopViewData
+    Client ..> TraversalMode
+
+    IItineraryView <|.. ItineraryView
+    ItineraryView --> IOut
+
+    Itinerary <|.. RouteItinerary
+    Itinerary ..> StopIterator
+    StopIterator <|.. AllStopsIterator
+    StopIterator <|.. AccessibleStopsIterator
+    StopIterator ..> Stop
+
+    RouteItinerary "1" o-- "*" Stop
+    RouteItinerary ..> AllStopsIterator : creates
+    RouteItinerary ..> AccessibleStopsIterator : creates
+    AllStopsIterator "1" o-- "*" Stop
+    AccessibleStopsIterator "1" o-- "*" Stop
