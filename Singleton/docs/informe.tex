@@ -1,0 +1,176 @@
+\section{Patrón Creacional: Singleton}
+\label{sec:patron_singleton}
+
+\subsection{Situación problema}
+Un centro de control de transporte público coordina el patio de buses, el tablero de salidas y el registro de incidencias. Cada subsistema consulta la hora oficial de operación y el estado de la jornada para autorizar o registrar despachos. Cuando cada subsistema mantiene su propio reloj independiente, los horarios quedan desfasados entre paneles. Un despacho registrado en un subsistema con una hora distinta genera inconsistencias en la programación y en las auditorías. Además, la jornada debe abrir y cerrar en horarios definidos de forma sincronizada para toda la operación.
+
+\subsection{Pregunta problema}
+¿Cómo centralizar la hora oficial, el estado de la jornada y el registro de eventos en una única instancia compartida por todos los subsistemas de despacho?
+
+\subsection{Solución mediante el patrón Singleton}
+El patrón Singleton restringe la creación de objetos de una clase a una sola instancia global dentro de la aplicación. La clase oculta su constructor para impedir que otros componentes creen copias independientes con el operador de instanciación. En su lugar, expone un método estático público que devuelve siempre la misma referencia compartida. Cualquier subsistema que consulte o modifique el reloj opera sobre ese único objeto centralizado. Los métodos de lectura y escritura sincronizados evitan lecturas parciales cuando un hilo secundario avanza el tiempo automáticamente. Así, un avance de minutos o un cambio de jornada se refleja de inmediato en todos los consumidores.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Singleton/docs/DiagramaSingleton.png}
+  \caption{Diagrama de clases del patrón Singleton}
+  \label{fig:diagrama_singleton}
+\end{figure}
+El diagrama muestra la autoasociación estática del reloj único, las abstracciones que separan controlador, modelo y vista, y la dependencia de los consumidores hacia la interfaz compartida.
+
+\subsection{Rol de las clases en el código y el diagrama}
+El código aplica el Principio de Inversión de Dependencias porque \texttt{Client} y \texttt{DispatchConsumer} dependen de \texttt{IOperationalClock} y \texttt{IClockView} en lugar de implementaciones concretas. El Principio de Responsabilidad Única separa la carga de configuración en \texttt{ConfigLoader}, la lógica temporal en \texttt{OperationalClock} y el formato de consola en \texttt{ConsoleClockView}.
+
+\begin{itemize}
+  \item \textbf{Punto de entrada (Main)}: Carga la configuración externa, obtiene la instancia única del reloj, inicia el hilo automático y lanza el menú de consola.
+  \item \textbf{Cargador de configuración (ConfigLoader)}: Lee las propiedades externas de horarios e intervalos y construye un objeto tipado para configurar el reloj.
+  \item \textbf{Cliente (Client)}: Orquesta los casos de uso del controlador, captura excepciones del modelo y delega la presentación a la vista.
+  \item \textbf{Abstracción Singleton (IOperationalClock)}: Define el contrato público de consulta, avance horario, transición de jornada y ciclo del hilo secundario.
+  \item \textbf{Singleton concreto (OperationalClock)}: Mantiene la única instancia global, sincroniza la hora oficial y ejecuta transiciones automáticas según la configuración.
+  \item \textbf{Consumidor del reloj (DispatchConsumer)}: Representa un subsistema de despacho que consulta y modifica el reloj compartido en nombre de su área.
+  \item \textbf{Objeto de configuración (ClockConfig)}: Almacena de forma inmutable las horas de inicio, apertura, cierre e intervalo de avance automático.
+  \item \textbf{DTO de estado (ClockSnapshot)}: Agrupa de forma inmutable la hora oficial, el estado de jornada y la lista de eventos en un instante dado.
+  \item \textbf{Entidad de evento (DispatchEvent)}: Registra de forma inmutable cada evento operativo junto con su marca de tiempo y subsistema origen.
+  \item \textbf{Enumeración de estado (ShiftState)}: Modela los dos estados válidos de la jornada operativa mediante las constantes \texttt{OPEN} y \texttt{CLOSED}.
+  \item \textbf{Interfaz de vista (IClockView)}: Declara las operaciones de salida para mostrar estado, confirmaciones, historial de eventos y errores.
+  \item \textbf{Vista de consola (ConsoleClockView)}: Formatea los mensajes en español y escribe el estado de ambos paneles consumidores mediante \texttt{IOut}.
+  \item \textbf{Menú interactivo (ConsoleMenu)}: Captura las opciones del usuario con \texttt{IIn}, alterna el subsistema activo e invoca los métodos de \texttt{Client}.
+\end{itemize}
+
+\subsection{Clases principales y ejecución general}
+La clase \texttt{Main} actúa como raíz de composición y crea las abstracciones \texttt{IIn} e \texttt{IOut} mediante \texttt{IOFactory}. Después llama a \texttt{ConfigLoader} para obtener \texttt{ClockConfig}, solicita la instancia única a \texttt{OperationalClock.getInstance()}, la configura e inicia su hilo secundario. \texttt{Main} entrega \texttt{IOperationalClock} e \texttt{IClockView} al constructor de \texttt{Client} y arranca \texttt{ConsoleMenu}. Durante la ejecución, \texttt{Client} invoca operaciones del contrato \texttt{IOperationalClock} y desconoce cómo sincroniza los hilos o almacena los eventos el Singleton. Al finalizar el menú, \texttt{Main} detiene el hilo secundario y cierra la entrada estándar.
+
+\lstinputlisting[caption={Clase \texttt{Main} (Punto de entrada)}]{Singleton/src/main/java/co/edu/udistrital/singleton/Main.java}
+\lstinputlisting[caption={Clase \texttt{Client} (Cliente)}]{Singleton/src/main/java/co/edu/udistrital/singleton/controller/Client.java}
+
+\subsection{Salida del programa}
+La ejecución avanza el reloj desde el panel \texttt{Patio de Buses}, cambia al panel \texttt{Tablero de Salidas}, registra un evento, cierra la jornada y consulta el historial. La salida comprueba que ambos subsistemas reflejan al instante la misma hora oficial y el mismo estado de jornada.
+
+\begin{lstlisting}[language={}, ndkeywords={}, numbers=none, caption={Salida de consola del patrón Singleton}]
+=== CENTRO DE CONTROL DE TRANSPORTE ===
+Consulta iniciada por: Patio de Buses
+  [Panel 1 - Patio de Buses]   Hora oficial: 05:00 | Jornada: ABIERTA
+  [Panel 2 - Tablero de Salidas] Hora oficial: 05:00 | Jornada: ABIERTA
+Eventos registrados en la sesión: 0
+
+Subsistema activo actual: Patio de Buses
+1. Cambiar subsistema activo (Patio de Buses <-> Tablero de Salidas)
+2. Avanzar minutos en el reloj oficial
+3. Abrir jornada operativa
+4. Cerrar jornada operativa
+5. Registrar evento de despacho con marca de tiempo
+6. Consultar hora oficial en ambos paneles
+7. Ver historial de eventos
+0. Salir
+Seleccione una opción: 2
+Ingrese la cantidad de minutos a avanzar: 15
+
+[OK] [Patio de Buses] Reloj avanzado +15 minutos
+
+=== CENTRO DE CONTROL DE TRANSPORTE ===
+Consulta iniciada por: Patio de Buses
+  [Panel 1 - Patio de Buses]   Hora oficial: 05:15 | Jornada: ABIERTA
+  [Panel 2 - Tablero de Salidas] Hora oficial: 05:15 | Jornada: ABIERTA
+Eventos registrados en la sesión: 1
+
+Subsistema activo actual: Patio de Buses
+1. Cambiar subsistema activo (Patio de Buses <-> Tablero de Salidas)
+2. Avanzar minutos en el reloj oficial
+3. Abrir jornada operativa
+4. Cerrar jornada operativa
+5. Registrar evento de despacho con marca de tiempo
+6. Consultar hora oficial en ambos paneles
+7. Ver historial de eventos
+0. Salir
+Seleccione una opción: 1
+Subsistema activo cambiado a: Tablero de Salidas
+
+=== CENTRO DE CONTROL DE TRANSPORTE ===
+Consulta iniciada por: Tablero de Salidas
+  [Panel 1 - Patio de Buses]   Hora oficial: 05:15 | Jornada: ABIERTA
+  [Panel 2 - Tablero de Salidas] Hora oficial: 05:15 | Jornada: ABIERTA
+Eventos registrados en la sesión: 1
+
+Subsistema activo actual: Tablero de Salidas
+1. Cambiar subsistema activo (Patio de Buses <-> Tablero de Salidas)
+2. Avanzar minutos en el reloj oficial
+3. Abrir jornada operativa
+4. Cerrar jornada operativa
+5. Registrar evento de despacho con marca de tiempo
+6. Consultar hora oficial en ambos paneles
+7. Ver historial de eventos
+0. Salir
+Seleccione una opción: 5
+Ingrese la descripción del evento (ej. Despacho Ruta K10): Despacho Ruta K10
+
+[OK] [Tablero de Salidas] Evento registrado: Despacho Ruta K10
+
+=== CENTRO DE CONTROL DE TRANSPORTE ===
+Consulta iniciada por: Tablero de Salidas
+  [Panel 1 - Patio de Buses]   Hora oficial: 05:15 | Jornada: ABIERTA
+  [Panel 2 - Tablero de Salidas] Hora oficial: 05:15 | Jornada: ABIERTA
+Eventos registrados en la sesión: 2
+
+Subsistema activo actual: Tablero de Salidas
+1. Cambiar subsistema activo (Patio de Buses <-> Tablero de Salidas)
+2. Avanzar minutos en el reloj oficial
+3. Abrir jornada operativa
+4. Cerrar jornada operativa
+5. Registrar evento de despacho con marca de tiempo
+6. Consultar hora oficial en ambos paneles
+7. Ver historial de eventos
+0. Salir
+Seleccione una opción: 4
+
+[OK] [Tablero de Salidas] Jornada operativa cerrada
+
+=== CENTRO DE CONTROL DE TRANSPORTE ===
+Consulta iniciada por: Tablero de Salidas
+  [Panel 1 - Patio de Buses]   Hora oficial: 05:15 | Jornada: CERRADA
+  [Panel 2 - Tablero de Salidas] Hora oficial: 05:15 | Jornada: CERRADA
+Eventos registrados en la sesión: 3
+
+Subsistema activo actual: Tablero de Salidas
+1. Cambiar subsistema activo (Patio de Buses <-> Tablero de Salidas)
+2. Avanzar minutos en el reloj oficial
+3. Abrir jornada operativa
+4. Cerrar jornada operativa
+5. Registrar evento de despacho con marca de tiempo
+6. Consultar hora oficial en ambos paneles
+7. Ver historial de eventos
+0. Salir
+Seleccione una opción: 7
+
+--- HISTORIAL DE EVENTOS DEL RELOJ OPERATIVO ---
+1. [05:15] (Patio de Buses) Avance de reloj operativo en 15 min
+2. [05:15] (Tablero de Salidas) Despacho Ruta K10
+3. [05:15] (Tablero de Salidas) Cierre de jornada operativa
+
+Subsistema activo actual: Tablero de Salidas
+1. Cambiar subsistema activo (Patio de Buses <-> Tablero de Salidas)
+2. Avanzar minutos en el reloj oficial
+3. Abrir jornada operativa
+4. Cerrar jornada operativa
+5. Registrar evento de despacho con marca de tiempo
+6. Consultar hora oficial en ambos paneles
+7. Ver historial de eventos
+0. Salir
+Seleccione una opción: 0
+Cerrando consola del centro de control.
+\end{lstlisting}
+
+\subsection{Código del modelo}
+Los archivos restantes del módulo implementan el Singleton, sus estructuras de datos, el cargador externo y las vistas de consola.
+
+\lstinputlisting[caption={Clase \texttt{ConfigLoader} (Cargador de configuración)}]{Singleton/src/main/java/co/edu/udistrital/singleton/ConfigLoader.java}
+\lstinputlisting[caption={Interfaz \texttt{IOperationalClock} (Abstracción Singleton)}]{Singleton/src/main/java/co/edu/udistrital/singleton/model/IOperationalClock.java}
+\lstinputlisting[caption={Clase \texttt{OperationalClock} (Singleton concreto)}]{Singleton/src/main/java/co/edu/udistrital/singleton/model/OperationalClock.java}
+\lstinputlisting[caption={Clase \texttt{DispatchConsumer} (Consumidor del reloj)}]{Singleton/src/main/java/co/edu/udistrital/singleton/model/DispatchConsumer.java}
+\lstinputlisting[caption={Registro \texttt{ClockConfig} (Objeto de configuración)}]{Singleton/src/main/java/co/edu/udistrital/singleton/model/ClockConfig.java}
+\lstinputlisting[caption={Registro \texttt{ClockSnapshot} (DTO de estado)}]{Singleton/src/main/java/co/edu/udistrital/singleton/model/ClockSnapshot.java}
+\lstinputlisting[caption={Registro \texttt{DispatchEvent} (Entidad de evento)}]{Singleton/src/main/java/co/edu/udistrital/singleton/model/DispatchEvent.java}
+\lstinputlisting[caption={Enumeración \texttt{ShiftState} (Estado de jornada)}]{Singleton/src/main/java/co/edu/udistrital/singleton/model/ShiftState.java}
+\lstinputlisting[caption={Interfaz \texttt{IClockView} (Interfaz de vista)}]{Singleton/src/main/java/co/edu/udistrital/singleton/view/IClockView.java}
+\lstinputlisting[caption={Clase \texttt{ConsoleClockView} (Vista de consola)}]{Singleton/src/main/java/co/edu/udistrital/singleton/view/ConsoleClockView.java}
+\lstinputlisting[caption={Clase \texttt{ConsoleMenu} (Menú interactivo)}]{Singleton/src/main/java/co/edu/udistrital/singleton/view/ConsoleMenu.java}
