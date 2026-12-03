@@ -1,0 +1,137 @@
+\section{Patrón de Comportamiento: Chain of Responsibility}
+\label{sec:patron_chainofresponsibility}
+
+\subsection{Situación problema}
+Un sistema de transporte público enfrenta novedades operativas diarias con distintos grados de urgencia en estaciones y troncales. Un torniquete atascado requiere atención local inmediata en la estación, mientras un retraso en corredor exige coordinación de línea. Una colisión o cierre de troncal demanda intervención directa del centro de control con desvíos de flota. Cuando un único despachador central evalúa todas las alertas, los casos simples congestionan el centro y retrasan emergencias.
+
+\subsection{Pregunta problema}
+¿Cómo escalar incidencias operativas según su severidad entre niveles de atención desacoplados sin centralizar todas las reglas de decisión en un solo componente?
+
+\subsection{Solución mediante el patrón Chain of Responsibility}
+El patrón \textit{Chain of Responsibility} organiza los niveles de atención como eslabones enlazados en una cadena secuencial. El emisor entrega la solicitud de incidencia únicamente al primer eslabón y desconoce qué nivel resolverá el caso. Cada eslabón evalúa la severidad de la incidencia para decidir si atiende el evento o escala hacia su sucesor. Si un eslabón posee competencia, ejecuta la respuesta operativa y devuelve el resultado con la traza del recorrido. Cuando ningún eslabón asume el caso antes del final, el último nodo devuelve un estado controlado de no atención.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{ChainOfRes/docs/DiagramaChainOfResponsibility.png}
+  \caption{Diagrama de clases del patrón Chain of Responsibility}
+  \label{fig:diagrama_chainofresponsibility}
+\end{figure}
+El diagrama muestra la herencia de los tres manejadores concretos respecto a la clase base abstracta y su auto-asociación hacia el sucesor. También representa la agregación del controlador sobre la cadena y la vista.
+
+\subsection{Rol de las clases en el código y el diagrama}
+El módulo aplica el principio de responsabilidad única al separar modelo, controlador \texttt{Client} y vistas \texttt{IncidentConsoleMenu} e \texttt{IncidentConsolePresenter}. \texttt{IncidentHandler} cumple el principio abierto/cerrado porque admite nuevos niveles de atención sin modificar los manejadores existentes ni al controlador. \texttt{Client} e \texttt{IncidentConsoleMenu} cumplen la inversión de dependencias al depender de abstracciones como \texttt{IncidentHandler}, \texttt{IIncidentOutput}, \texttt{IIn} e \texttt{IOut}.
+
+\begin{itemize}
+  \item \textbf{Punto de entrada (Main)}: Compone los tres eslabones de la cadena, obtiene las entradas y salidas de consola, crea el controlador y lanza el menú.
+  \item \textbf{Cliente (Client)}: Recibe la cadena de manejadores y la vista de salida, crea cada incidencia, invoca al primer eslabón y guarda el historial.
+  \item \textbf{Manejador abstracto (IncidentHandler)}: Mantiene la referencia al sucesor mediante \texttt{setNext} y define el contrato \texttt{handle} para evaluar o escalar incidencias.
+  \item \textbf{Manejador concreto (StationOperatorHandler)}: Atiende incidencias de severidad menor en estación o delega el incidente al siguiente eslabón mediante \texttt{getNext}.
+  \item \textbf{Manejador concreto (LineSupervisorHandler)}: Atiende incidencias de severidad media en corredor o delega el incidente al siguiente eslabón cuando la severidad difiere.
+  \item \textbf{Manejador concreto (ControlCenterHandler)}: Atiende incidencias críticas de troncal o retorna un resultado no atendido si no existe sucesor en la cadena.
+  \item \textbf{Solicitud (Incident)}: Encapsula código, ubicación, descripción y severidad de la novedad operativa, validando que ningún campo obligatorio llegue nulo o vacío.
+  \item \textbf{Enumeración de dominio (IncidentSeverity)}: Define los niveles menor, medio y crítico y convierte enteros en constantes válidas mediante \texttt{fromLevel}.
+  \item \textbf{Registro de resultado (IncidentResolution)}: Almacena la incidencia evaluada, el estado de atención, el responsable, la acción tomada y la traza mutable de pasos.
+  \item \textbf{Interfaz de salida (IIncidentOutput)}: Declara las operaciones de presentación para resultados individuales, historial de sesión y mensajes de error.
+  \item \textbf{Presentador de consola (IncidentConsolePresenter)}: Implementa \texttt{IIncidentOutput}, da formato legible en español a resoluciones e historiales y delega la escritura en \texttt{IOut}.
+  \item \textbf{Menú de consola (IncidentConsoleMenu)}: Gestiona un mapa ordenado de opciones con su registro interno \texttt{MenuOption}, lee datos por \texttt{IIn} e invoca a \texttt{Client}.
+\end{itemize}
+
+\subsection{Clases principales y ejecución general}
+\texttt{Main} instancia los tres manejadores concretos, los enlaza con \texttt{setNext} y entrega la cabeza de la cadena a \texttt{Client}. \texttt{Client} depende únicamente de las abstracciones \texttt{IncidentHandler} e \texttt{IIncidentOutput}, por lo que desconoce qué eslabón concreto atenderá cada caso. Al recibir datos desde \texttt{IncidentConsoleMenu}, \texttt{Client} construye el objeto \texttt{Incident}, ejecuta \texttt{handle} y registra la respuesta en el historial. El controlador captura excepciones de validación mediante bloques \texttt{try-catch} y envía resultados o mensajes de error hacia \texttt{IIncidentOutput}. De este modo, \texttt{Client} y \texttt{Main} permanecen aislados de la lógica interna de escalamiento y presentación.
+
+\lstinputlisting[caption={Clase \texttt{Main} (Punto de entrada)}]{ChainOfRes/src/main/java/co/edu/udistrital/chainofres/Main.java}
+
+\lstinputlisting[caption={Clase \texttt{Client} (Cliente)}]{ChainOfRes/src/main/java/co/edu/udistrital/chainofres/controller/Client.java}
+
+\subsection{Salida del programa}
+El programa reporta tres incidencias con severidades menor, media y crítica, consulta el historial de la sesión y finaliza el menú. La salida comprueba el escalamiento progresivo y el registro completo en la traza.
+
+\begin{lstlisting}[language={}, ndkeywords={}, numbers=none, caption={Salida de consola del patrón Chain of Responsibility}]
+=== Sistema de Transporte - Incidencias ===
+1. Reportar incidencia operativa
+2. Consultar historial de incidencias
+3. Salir
+Seleccione una opción: Código de incidencia (ej. INC-01): Estación o ruta (ej. Portal Norte / Troncal Caracas): Descripción de la novedad: Niveles: 1 = Menor (Estación), 2 = Media (Corredor), 3 = Crítica (Troncal)
+Nivel de severidad (1-3): 
+=== Resultado del Escalamiento ===
+  Código      : INC-01
+  Ubicación   : Estacion Ricaurte
+  Descripción : Torniquete atascado
+  Severidad   : 1 (Menor)
+  Estado      : Atendida
+  Responsable : Operador de Estación
+  Acción      : Atención directa en Estacion Ricaurte para novedad menor (INC-01): Torniquete atascado
+   Traza       : Operador de Estación: atendida
+
+=== Sistema de Transporte - Incidencias ===
+1. Reportar incidencia operativa
+2. Consultar historial de incidencias
+3. Salir
+Seleccione una opción: Código de incidencia (ej. INC-01): Estación o ruta (ej. Portal Norte / Troncal Caracas): Descripción de la novedad: Niveles: 1 = Menor (Estación), 2 = Media (Corredor), 3 = Crítica (Troncal)
+Nivel de severidad (1-3): 
+=== Resultado del Escalamiento ===
+  Código      : INC-02
+  Ubicación   : Corredor NQS
+  Descripción : Retraso en flota
+  Severidad   : 2 (Media)
+  Estado      : Atendida
+  Responsable : Supervisor de Línea
+  Acción      : Regulación operativa del corredor en Corredor NQS para novedad media (INC-02): Retraso en flota
+   Traza       : Operador de Estación: escalada -> Supervisor de Línea: atendida
+
+=== Sistema de Transporte - Incidencias ===
+1. Reportar incidencia operativa
+2. Consultar historial de incidencias
+3. Salir
+Seleccione una opción: Código de incidencia (ej. INC-01): Estación o ruta (ej. Portal Norte / Troncal Caracas): Descripción de la novedad: Niveles: 1 = Menor (Estación), 2 = Media (Corredor), 3 = Crítica (Troncal)
+Nivel de severidad (1-3): 
+=== Resultado del Escalamiento ===
+  Código      : INC-03
+  Ubicación   : Troncal Caracas
+  Descripción : Colision en carril
+  Severidad   : 3 (Crítica)
+  Estado      : Atendida
+  Responsable : Centro de Control
+  Acción      : Activación de protocolo de emergencia y desvío troncal en Troncal Caracas para novedad crítica (INC-03): Colision en carril
+   Traza       : Operador de Estación: escalada -> Supervisor de Línea: escalada -> Centro de Control: atendida
+
+=== Sistema de Transporte - Incidencias ===
+1. Reportar incidencia operativa
+2. Consultar historial de incidencias
+3. Salir
+Seleccione una opción: 
+=== Historial de Incidencias ===
+1. [INC-01] Estacion Ricaurte | Severidad: Menor | Atendida por Operador de Estación
+2. [INC-02] Corredor NQS | Severidad: Media | Atendida por Supervisor de Línea
+3. [INC-03] Troncal Caracas | Severidad: Crítica | Atendida por Centro de Control
+
+=== Sistema de Transporte - Incidencias ===
+1. Reportar incidencia operativa
+2. Consultar historial de incidencias
+3. Salir
+Seleccione una opción: Cerrando centro de gestión de incidencias.
+\end{lstlisting}
+
+\subsection{Código del modelo}
+Los archivos siguientes implementan los manejadores, entidades de dominio, vistas e interfaces del módulo.
+
+\lstinputlisting[caption={Clase \texttt{IncidentHandler} (Manejador abstracto)}]{ChainOfRes/src/main/java/co/edu/udistrital/chainofres/model/IncidentHandler.java}
+
+\lstinputlisting[caption={Clase \texttt{StationOperatorHandler} (Manejador concreto)}]{ChainOfRes/src/main/java/co/edu/udistrital/chainofres/model/StationOperatorHandler.java}
+
+\lstinputlisting[caption={Clase \texttt{LineSupervisorHandler} (Manejador concreto)}]{ChainOfRes/src/main/java/co/edu/udistrital/chainofres/model/LineSupervisorHandler.java}
+
+\lstinputlisting[caption={Clase \texttt{ControlCenterHandler} (Manejador concreto)}]{ChainOfRes/src/main/java/co/edu/udistrital/chainofres/model/ControlCenterHandler.java}
+
+\lstinputlisting[caption={Clase \texttt{Incident} (Solicitud)}]{ChainOfRes/src/main/java/co/edu/udistrital/chainofres/model/Incident.java}
+
+\lstinputlisting[caption={Enumeración \texttt{IncidentSeverity} (Severidad de incidencia)}]{ChainOfRes/src/main/java/co/edu/udistrital/chainofres/model/IncidentSeverity.java}
+
+\lstinputlisting[caption={Registro \texttt{IncidentResolution} (Resultado de resolución)}]{ChainOfRes/src/main/java/co/edu/udistrital/chainofres/model/IncidentResolution.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IIncidentOutput} (Salida de la vista)}]{ChainOfRes/src/main/java/co/edu/udistrital/chainofres/view/IIncidentOutput.java}
+
+\lstinputlisting[caption={Clase \texttt{IncidentConsolePresenter} (Presentador de consola)}]{ChainOfRes/src/main/java/co/edu/udistrital/chainofres/view/IncidentConsolePresenter.java}
+
+\lstinputlisting[caption={Clase \texttt{IncidentConsoleMenu} (Menú de consola)}]{ChainOfRes/src/main/java/co/edu/udistrital/chainofres/view/IncidentConsoleMenu.java}
