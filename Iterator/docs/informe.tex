@@ -1,0 +1,202 @@
+\section{Patrón de Comportamiento: Iterator}
+\label{sec:patron_iterator}
+
+\subsection{Situación problema}
+Un corredor de transporte público agrupa sus estaciones en una secuencia ordenada desde el portal de origen hasta la última parada. La aplicación de pasajeros consulta todas las paradas en orden para informar cada punto del trayecto durante el viaje. El modo de asistencia para personas con movilidad reducida consulta solo las estaciones accesibles del mismo corredor. Ambos servicios leen el mismo itinerario al mismo tiempo y avanzan a ritmos distintos sin alterar la ruta original.
+
+\subsection{Pregunta problema}
+¿Cómo recorre un sistema un mismo itinerario de transporte con distintos filtros y cursores independientes sin exponer su almacenamiento interno?
+
+\subsection{Solución mediante el patrón Iterator}
+El patrón Iterator extrae la lógica de recorrido fuera de la colección y la traslada a objetos independientes llamados iteradores. Cada iterador encapsula su propio cursor y avanza paso a paso sobre los elementos según una regla concreta de recorrido. El agregado crea iteradores bajo una interfaz común sin revelar qué estructura guarda los elementos en memoria. El consumidor pide el siguiente elemento mediante esa interfaz y desconoce si el iterador recorre toda la secuencia o aplica un filtro. Varios iteradores leen la misma colección de forma simultánea porque cada instancia mantiene su propia posición actual.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Iterator/docs/DiagramaIterator.png}
+  \caption{Diagrama de clases del patrón Iterator}
+  \label{fig:diagrama_iterator}
+\end{figure}
+
+El diagrama muestra cómo el agregado implementa una interfaz común y crea dos iteradores concretos sobre una instantánea de paradas. El controlador coordina el agregado, sus iteradores activos y la abstracción de vista sin acoplar el dominio a la consola.
+
+\subsection{Rol de las clases en el código y el diagrama}
+La clase \texttt{RouteItinerary} aplica el principio de responsabilidad única al gestionar las paradas y delegar el avance a los iteradores. La clase \texttt{Client} aplica inversión de dependencias porque recibe las interfaces \texttt{Itinerary} e \texttt{IItineraryView} por constructor. Las clases \texttt{AllStopsIterator} y \texttt{AccessibleStopsIterator} aplican sustitución de Liskov al responder al contrato de \texttt{StopIterator}.
+
+\begin{itemize}
+  \item \textbf{Punto de entrada (Main)}: Compone las abstracciones de entrada y salida de \texttt{CommonIO}, instancia el itinerario, el controlador y la vista, y arranca el menú interactivo.
+  \item \textbf{Cliente (Client)}: Orquesta los casos de uso del itinerario, mantiene dos cursores de \texttt{StopIterator} y entrega los resultados a \texttt{IItineraryView} mediante \texttt{StopViewData}.
+  \item \textbf{Agregado (Itinerary)}: Define el contrato del itinerario de paradas para registrar estaciones, consultar su tamaño y crear iteradores independientes.
+  \item \textbf{Agregado concreto (RouteItinerary)}: Almacena las paradas del corredor en una lista privada, valida códigos duplicados y crea instancias de \texttt{AllStopsIterator} y \texttt{AccessibleStopsIterator}.
+  \item \textbf{Iterador (StopIterator)}: Define el contrato común para consultar si quedan paradas pendientes y obtener la siguiente parada del recorrido.
+  \item \textbf{Iterador concreto (AllStopsIterator)}: Recorre en orden de inserción una instantánea inmutable de todas las paradas registradas, manteniendo su propio cursor.
+  \item \textbf{Iterador concreto (AccessibleStopsIterator)}: Recorre una instantánea inmutable de paradas y omite las estaciones no accesibles para devolver solo paradas PMR en orden.
+  \item \textbf{Entidad de dominio (Stop)}: Representa una parada inmutable con código, nombre, zona y bandera de accesibilidad PMR, validando campos no vacíos e igualdad por código.
+  \item \textbf{Abstracción de vista (IItineraryView)}: Define las operaciones de salida que \texttt{Client} invoca para informar eventos, estados y errores sin depender de la consola.
+  \item \textbf{Vista de salida (ItineraryView)}: Formatea en español las paradas, los estados de los cursores y los avisos de recorrido, delegando la escritura en \texttt{IOut}.
+  \item \textbf{Menú de consola (ConsoleMenu)}: Captura opciones con \texttt{IIn}, usa un mapa de registros \texttt{MenuOption} con lambdas y despacha cada acción hacia \texttt{Client}.
+  \item \textbf{DTO de vista (StopViewData)}: Transporta los datos textuales y de accesibilidad de una parada hacia \texttt{IItineraryView} para evitar acoplar la vista con \texttt{Stop}.
+  \item \textbf{Enumeración de vista (TraversalMode)}: Identifica el modo de recorrido general o accesible PMR en los avisos que \texttt{Client} envía a \texttt{IItineraryView}.
+\end{itemize}
+
+\subsection{Clases principales y ejecución general}
+La clase \texttt{Main} arma el sistema inyectando \texttt{IIn} e \texttt{IOut} de \texttt{CommonIO}, la vista \texttt{ItineraryView} y el agregado \texttt{RouteItinerary} dentro de \texttt{Client}. Luego \texttt{Main} entrega \texttt{Client} a \texttt{ConsoleMenu} e inicia el ciclo interactivo de consola. El controlador \texttt{Client} depende de \texttt{Itinerary}, \texttt{StopIterator} e \texttt{IItineraryView}, por lo que desconoce las listas internas y las clases concretas de iteración. Cuando el usuario inicia ambos recorridos, \texttt{Client} guarda dos referencias de \texttt{StopIterator} que avanzan en paralelo y convierte cada \texttt{Stop} a \texttt{StopViewData}. Ante entradas inválidas o recorridos agotados, \texttt{Client} captura las excepciones del dominio y delega el reporte en \texttt{IItineraryView}.
+
+\lstinputlisting[caption={Clase \texttt{Main} (Punto de entrada)}]{Iterator/src/main/java/co/edu/udistrital/iterator/Main.java}
+
+\lstinputlisting[caption={Clase \texttt{Client} (Cliente)}]{Iterator/src/main/java/co/edu/udistrital/iterator/controller/Client.java}
+
+\subsection{Salida del programa}
+La ejecución registra tres paradas en el corredor, inicia ambos iteradores y avanza sus cursores de forma alternada. La salida comprueba que el cursor de asistencia omite la estación no accesible \texttt{P-02} y reporta el fin del recorrido al agotarse.
+
+\begin{lstlisting}[language={}, ndkeywords={}, numbers=none, caption={Salida de consola del patrón Iterator}]
+=== Sistema de Transporte Público - Itinerario de Paradas (Iterator) ===
+1. Registrar parada en el corredor
+2. Iniciar/Reiniciar recorrido general (Todas las paradas)
+3. Siguiente parada (Recorrido general)
+4. Iniciar/Reiniciar recorrido asistencia (Solo accesibles PMR)
+5. Siguiente parada (Recorrido accesible PMR)
+6. Consultar estado del itinerario y cursores
+0. Salir
+Seleccione una opción: Código de la parada: Nombre de la parada: Zona o sector: ¿Es accesible para PMR? (s/n): Parada registrada: [P-01] Portal Norte (Zona: Norte, PMR: Sí) | Total en itinerario: 1
+
+=== Sistema de Transporte Público - Itinerario de Paradas (Iterator) ===
+1. Registrar parada en el corredor
+2. Iniciar/Reiniciar recorrido general (Todas las paradas)
+3. Siguiente parada (Recorrido general)
+4. Iniciar/Reiniciar recorrido asistencia (Solo accesibles PMR)
+5. Siguiente parada (Recorrido accesible PMR)
+6. Consultar estado del itinerario y cursores
+0. Salir
+Seleccione una opción: Código de la parada: Nombre de la parada: Zona o sector: ¿Es accesible para PMR? (s/n): Parada registrada: [P-02] Calle 100 (Zona: Norte, PMR: No) | Total en itinerario: 2
+
+=== Sistema de Transporte Público - Itinerario de Paradas (Iterator) ===
+1. Registrar parada en el corredor
+2. Iniciar/Reiniciar recorrido general (Todas las paradas)
+3. Siguiente parada (Recorrido general)
+4. Iniciar/Reiniciar recorrido asistencia (Solo accesibles PMR)
+5. Siguiente parada (Recorrido accesible PMR)
+6. Consultar estado del itinerario y cursores
+0. Salir
+Seleccione una opción: Código de la parada: Nombre de la parada: Zona o sector: ¿Es accesible para PMR? (s/n): Parada registrada: [P-03] Marly (Zona: Centro, PMR: Sí) | Total en itinerario: 3
+
+=== Sistema de Transporte Público - Itinerario de Paradas (Iterator) ===
+1. Registrar parada en el corredor
+2. Iniciar/Reiniciar recorrido general (Todas las paradas)
+3. Siguiente parada (Recorrido general)
+4. Iniciar/Reiniciar recorrido asistencia (Solo accesibles PMR)
+5. Siguiente parada (Recorrido accesible PMR)
+6. Consultar estado del itinerario y cursores
+0. Salir
+Seleccione una opción: Recorrido iniciado [Pasajeros - Todas las paradas]. Hay paradas disponibles para avanzar.
+
+=== Sistema de Transporte Público - Itinerario de Paradas (Iterator) ===
+1. Registrar parada en el corredor
+2. Iniciar/Reiniciar recorrido general (Todas las paradas)
+3. Siguiente parada (Recorrido general)
+4. Iniciar/Reiniciar recorrido asistencia (Solo accesibles PMR)
+5. Siguiente parada (Recorrido accesible PMR)
+6. Consultar estado del itinerario y cursores
+0. Salir
+Seleccione una opción: Recorrido iniciado [Asistencia - Solo accesibles PMR]. Hay paradas disponibles para avanzar.
+
+=== Sistema de Transporte Público - Itinerario de Paradas (Iterator) ===
+1. Registrar parada en el corredor
+2. Iniciar/Reiniciar recorrido general (Todas las paradas)
+3. Siguiente parada (Recorrido general)
+4. Iniciar/Reiniciar recorrido asistencia (Solo accesibles PMR)
+5. Siguiente parada (Recorrido accesible PMR)
+6. Consultar estado del itinerario y cursores
+0. Salir
+Seleccione una opción: [Pasajeros - Todas las paradas] Siguiente parada -> [P-01] Portal Norte (Zona: Norte, PMR: Sí) | Quedan paradas por recorrer.
+
+=== Sistema de Transporte Público - Itinerario de Paradas (Iterator) ===
+1. Registrar parada en el corredor
+2. Iniciar/Reiniciar recorrido general (Todas las paradas)
+3. Siguiente parada (Recorrido general)
+4. Iniciar/Reiniciar recorrido asistencia (Solo accesibles PMR)
+5. Siguiente parada (Recorrido accesible PMR)
+6. Consultar estado del itinerario y cursores
+0. Salir
+Seleccione una opción: [Asistencia - Solo accesibles PMR] Siguiente parada -> [P-01] Portal Norte (Zona: Norte, PMR: Sí) | Quedan paradas por recorrer.
+
+=== Sistema de Transporte Público - Itinerario de Paradas (Iterator) ===
+1. Registrar parada en el corredor
+2. Iniciar/Reiniciar recorrido general (Todas las paradas)
+3. Siguiente parada (Recorrido general)
+4. Iniciar/Reiniciar recorrido asistencia (Solo accesibles PMR)
+5. Siguiente parada (Recorrido accesible PMR)
+6. Consultar estado del itinerario y cursores
+0. Salir
+Seleccione una opción: === Estado del Itinerario ===
+Corredor: Corredor Troncal Norte-Sur
+Paradas registradas: 3
+Cursor Pasajeros (Todas): Activo (con paradas pendientes)
+Cursor Asistencia (PMR): Activo (con paradas pendientes)
+Nota: reinicie un recorrido si agregó paradas luego de iniciarlo.
+
+=== Sistema de Transporte Público - Itinerario de Paradas (Iterator) ===
+1. Registrar parada en el corredor
+2. Iniciar/Reiniciar recorrido general (Todas las paradas)
+3. Siguiente parada (Recorrido general)
+4. Iniciar/Reiniciar recorrido asistencia (Solo accesibles PMR)
+5. Siguiente parada (Recorrido accesible PMR)
+6. Consultar estado del itinerario y cursores
+0. Salir
+Seleccione una opción: [Pasajeros - Todas las paradas] Siguiente parada -> [P-02] Calle 100 (Zona: Norte, PMR: No) | Quedan paradas por recorrer.
+
+=== Sistema de Transporte Público - Itinerario de Paradas (Iterator) ===
+1. Registrar parada en el corredor
+2. Iniciar/Reiniciar recorrido general (Todas las paradas)
+3. Siguiente parada (Recorrido general)
+4. Iniciar/Reiniciar recorrido asistencia (Solo accesibles PMR)
+5. Siguiente parada (Recorrido accesible PMR)
+6. Consultar estado del itinerario y cursores
+0. Salir
+Seleccione una opción: [Asistencia - Solo accesibles PMR] Siguiente parada -> [P-03] Marly (Zona: Centro, PMR: Sí) | Fin del recorrido.
+
+=== Sistema de Transporte Público - Itinerario de Paradas (Iterator) ===
+1. Registrar parada en el corredor
+2. Iniciar/Reiniciar recorrido general (Todas las paradas)
+3. Siguiente parada (Recorrido general)
+4. Iniciar/Reiniciar recorrido asistencia (Solo accesibles PMR)
+5. Siguiente parada (Recorrido accesible PMR)
+6. Consultar estado del itinerario y cursores
+0. Salir
+Seleccione una opción: El recorrido [Asistencia - Solo accesibles PMR] ha finalizado; no hay más paradas.
+
+=== Sistema de Transporte Público - Itinerario de Paradas (Iterator) ===
+1. Registrar parada en el corredor
+2. Iniciar/Reiniciar recorrido general (Todas las paradas)
+3. Siguiente parada (Recorrido general)
+4. Iniciar/Reiniciar recorrido asistencia (Solo accesibles PMR)
+5. Siguiente parada (Recorrido accesible PMR)
+6. Consultar estado del itinerario y cursores
+0. Salir
+Seleccione una opción: Saliendo del sistema de itinerarios.
+\end{lstlisting}
+
+\subsection{Código del modelo}
+Las siguientes clases, interfaces, registros y enumeraciones implementan el modelo del patrón Iterator y la capa de vista del módulo.
+
+\lstinputlisting[caption={Interfaz \texttt{Itinerary} (Agregado)}]{Iterator/src/main/java/co/edu/udistrital/iterator/model/Itinerary.java}
+
+\lstinputlisting[caption={Interfaz \texttt{StopIterator} (Iterador)}]{Iterator/src/main/java/co/edu/udistrital/iterator/model/StopIterator.java}
+
+\lstinputlisting[caption={Clase \texttt{Stop} (Entidad de dominio)}]{Iterator/src/main/java/co/edu/udistrital/iterator/model/Stop.java}
+
+\lstinputlisting[caption={Clase \texttt{RouteItinerary} (Agregado concreto)}]{Iterator/src/main/java/co/edu/udistrital/iterator/model/RouteItinerary.java}
+
+\lstinputlisting[caption={Clase \texttt{AllStopsIterator} (Iterador concreto)}]{Iterator/src/main/java/co/edu/udistrital/iterator/model/AllStopsIterator.java}
+
+\lstinputlisting[caption={Clase \texttt{AccessibleStopsIterator} (Iterador concreto)}]{Iterator/src/main/java/co/edu/udistrital/iterator/model/AccessibleStopsIterator.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IItineraryView} (Abstracción de vista)}]{Iterator/src/main/java/co/edu/udistrital/iterator/view/IItineraryView.java}
+
+\lstinputlisting[caption={Clase \texttt{ItineraryView} (Vista de salida)}]{Iterator/src/main/java/co/edu/udistrital/iterator/view/ItineraryView.java}
+
+\lstinputlisting[caption={Clase \texttt{ConsoleMenu} (Menú de consola)}]{Iterator/src/main/java/co/edu/udistrital/iterator/view/ConsoleMenu.java}
+
+\lstinputlisting[caption={Registro \texttt{StopViewData} (DTO de vista)}]{Iterator/src/main/java/co/edu/udistrital/iterator/view/StopViewData.java}
+
+\lstinputlisting[caption={Enumeración \texttt{TraversalMode} (Enumeración de vista)}]{Iterator/src/main/java/co/edu/udistrital/iterator/view/TraversalMode.java}
