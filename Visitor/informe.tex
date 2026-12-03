@@ -33,10 +33,10 @@
   backgroundcolor=\color{colorFondo},
   commentstyle=\color{colorComentario}\itshape,
   keywordstyle=\color{colorPalabraClave}\bfseries,
-  ndkeywords={String, Double, Integer, System, List, ArrayList, Map, HashMap, LinkedHashMap, Properties, Path, Files, Pattern, Matcher, Locale, Collections, Main, Client, IIn, IOut, ConsoleIn, ConsoleOut, LineBreakFormatter, AppConfig, WheelSpec, WheelRegistry, IVehicleVisitor, IVehicle, AbstractVehicle, Bus, Uber, Motorcycle, GasStationVisitor, MechanicWorkshopVisitor, IServiceCenterFleet, ServiceCenterFleet, VisitorTest, VehicleModelTest, GasStationVisitorTest, MechanicWorkshopVisitorTest, ServiceCenterFleetTest, ClientControllerTest},
+  ndkeywords={String, Double, Integer, System, List, ArrayList, Map, EnumMap, LinkedHashMap, Collections, Properties, InputStream, Pattern, Matcher, Locale, Runnable, BooleanSupplier, Main, ConfigLoader, Client, IVisitorView, VisitorConsoleView, VisitorConsoleMenu, MenuOption, VehicleTypeOption, VehicleRegistrar, IIn, IOut, IOFactory, Vehicle, Bus, Uber, Motorcycle, IVehicleVisitor, GasStationVisitor, MechanicWorkshopVisitor, ServiceCenterFleet, WheelRegistry, WheelSpec, VehicleSnapshot, ServiceReceipt, ReceiptItem, NoSuchElementException, Supplier},
   ndkeywordstyle=\color{colorClases}\bfseries,
   alsoletter={@},
-  morekeywords={[2]@Override, @author, @version},
+  morekeywords={[2]@Override, @FunctionalInterface, @author, @version},
   keywordstyle={[2]\color{colorAnotacion}\bfseries},
   stringstyle=\color{colorString},
   basicstyle=\ttfamily\footnotesize\color{colorTexto},
@@ -68,411 +68,2309 @@
   \vspace{4cm}
   {\Large Juan Manuel Salazar Salazar \\ \texttt{20251020026} \par}
   \vfill
-  {\large Universidad Distrital Francisco José de Caldas \\ Noviembre 2026 \par}
+  {\large Universidad Distrital Francisco José de Caldas \\ Diciembre 2026 \par}
 \end{titlepage}
 
 \tableofcontents
 \newpage
 
-\section{Externalización de Constantes y Registro de Llantas}
-\label{sec:configuracion_registro}
+\section{Diagrama}
 
-La versión base definía constantes fijas dentro de las clases Java, como \texttt{EPSILON} en \texttt{AbstractVehicle} y el número de ruedas en cada subclase. \texttt{GasStationVisitor} y \texttt{MechanicWorkshopVisitor} también guardaban precios predeterminados en atributos \texttt{static final}. La versión actual traslada esos parámetros al archivo \texttt{config.properties} y delega su lectura a la nueva clase \texttt{AppConfig}. \texttt{AppConfig} carga el archivo al iniciar y guarda los números convertidos en los mapas \texttt{INT\_CACHE} y \texttt{DOUBLE\_CACHE} para no repetir conversiones de texto.
+El programa simula un complejo automotriz de transporte público que atiende buses, automóviles Uber y motocicletas en estación de servicio y taller mecánico. El operador registra vehículos, consulta la flota, añade referencias de llantas al catálogo y ejecuta atenciones individuales o por lotes. Cada servicio aplica tarifas y tareas técnicas distintas según el tipo y variante de cada vehículo.
 
-\begin{lstlisting}[caption={Carga de propiedades y caché numérica en \texttt{AppConfig}.}]
-public final class AppConfig {
+El patrón Visitor separa las operaciones externas de las clases de vehículos para evitar que \texttt{Bus}, \texttt{Uber} y \texttt{Motorcycle} crezcan con cada servicio nuevo. Cada vehículo implementa \texttt{accept(IVehicleVisitor)} y redirige la llamada mediante doble despacho (selección en ejecución del método según elemento y visitante) hacia \texttt{visit(this)}. Así, \texttt{GasStationVisitor} y \texttt{MechanicWorkshopVisitor} ejecutan cálculos propios por tipo sobre la flota \texttt{ServiceCenterFleet} sin usar condicionales de tipo.
 
-    private static final String DEFAULT_PROPERTIES_RESOURCE = "/config.properties";
-    private static final Properties PROPERTIES = new Properties();
-    private static final Map<String, Integer> INT_CACHE = new HashMap<>();
-    private static final Map<String, Double> DOUBLE_CACHE = new HashMap<>();
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{DiagramaVisitor.png}
+  \caption{Diagrama de Clases del Patrón Visitor}
+  \label{fig:diagrama}
+\end{figure}
 
-    private static void resetAndLoad(InputStream input) throws IOException {
-        PROPERTIES.clear();
-        INT_CACHE.clear();
-        DOUBLE_CACHE.clear();
-        PROPERTIES.load(input);
-    }
+El diagrama muestra la composición desde \texttt{Main}, las dependencias del controlador \texttt{Client} hacia abstracciones de modelo y vista, y la herencia entre vehículos y visitantes.
 
-    public static int getInt(String key) {
-        String normalizedKey = (key != null) ? key.trim() : "";
-        Integer cached = INT_CACHE.get(normalizedKey);
-        if (cached != null) {
-            return cached;
-        }
-        String raw = getString(normalizedKey);
-        int parsed = Integer.parseInt(raw);
-        INT_CACHE.put(normalizedKey, parsed);
-        return parsed;
-    }
+\section{Explicación de las Clases}
+\label{sec:explicacion_clases}
 
-    public static double getDouble(String key) {
-        String normalizedKey = (key != null) ? key.trim() : "";
-        Double cached = DOUBLE_CACHE.get(normalizedKey);
-        if (cached != null) {
-            return cached;
-        }
-        String raw = getString(normalizedKey);
-        double parsed = Double.parseDouble(raw);
-        DOUBLE_CACHE.put(normalizedKey, parsed);
-        return parsed;
+La arquitectura aplica el principio de responsabilidad única al separar dominio en \texttt{model}, orquestación en \texttt{Client} y presentación en \texttt{VisitorConsoleView}. El diseño cumple abierto/cerrado porque \texttt{IVehicleVisitor} permite incorporar operaciones nuevas sin modificar \texttt{Bus}, \texttt{Uber} ni \texttt{Motorcycle}. También aplica inversión de dependencias porque \texttt{Client} y \texttt{VisitorConsoleMenu} operan contra las interfaces \texttt{IVehicleVisitor} e \texttt{IVisitorView}.
+
+\begin{itemize}
+  \item \textbf{Punto de entrada (Main)}: Carga configuración y catálogo mediante \texttt{ConfigLoader}, ensambla modelo, controlador y vista, y arranca el menú.
+  \item \textbf{Cargador de configuración (ConfigLoader)}: Lee \texttt{config.properties} y \texttt{wheels.csv} desde la ruta del subpaquete para construir parámetros inmutables.
+  \item \textbf{Controlador (Client)}: Recibe abstracciones del modelo y de la vista, ejecuta casos de uso y captura excepciones para enviarlas a \texttt{IVisitorView}.
+  \item \textbf{Interfaz de vista (IVisitorView)}: Define operaciones de salida para mostrar instantáneas de vehículos, recibos de servicio, catálogo de llantas y errores.
+  \item \textbf{Vista de consola (VisitorConsoleView)}: Convierte los registros tipados del dominio en texto en español y delega la impresión en \texttt{IOut}.
+  \item \textbf{Menú de consola (VisitorConsoleMenu)}: Captura opciones del usuario mediante \texttt{IIn}, valida entradas tempranamente e invoca los métodos de \texttt{Client}.
+  \item \textbf{Elemento (Vehicle)}: Clase abstracta del patrón Visitor que resguarda invariantes comunes, compatibilidad de llantas y declara \texttt{accept(IVehicleVisitor)} para habilitar el doble despacho.
+  \item \textbf{Elemento concreto (Bus)}: Modela buses estándar o articulados con su número de ruedas configurado y delega la visita en \texttt{visit(this)}.
+  \item \textbf{Elemento concreto (Uber)}: Modela automóviles de plataforma diferenciando motorización convencional o híbrida y delega la visita en \texttt{visit(this)}.
+  \item \textbf{Elemento concreto (Motorcycle)}: Modela motocicletas con su cilindraje en centímetros cúbicos y delega la visita en \texttt{visit(this)}.
+  \item \textbf{Visitante (IVehicleVisitor)}: Declara las sobrecargas \texttt{visit(Bus)}, \texttt{visit(Uber)} y \texttt{visit(Motorcycle)} que devuelven \texttt{ServiceReceipt}.
+  \item \textbf{Visitante concreto (GasStationVisitor)}: Selecciona el combustible y tarifa por tipo y variante de vehículo, cargando el faltante y devolviendo un recibo.
+  \item \textbf{Visitante concreto (MechanicWorkshopVisitor)}: Instala llantas desgastadas según \texttt{WheelSpec} y suma la calibración, alineación o ajuste correspondiente al vehículo.
+  \item \textbf{Estructura de objetos (ServiceCenterFleet)}: Indexa vehículos por placa en un \texttt{LinkedHashMap} para consultas en tiempo constante y ejecuta visitantes sobre la colección.
+  \item \textbf{Catálogo (WheelRegistry)}: Mantiene en memoria las opciones de \texttt{WheelSpec} agrupadas por nombre de clase de vehículo sin estado estático global.
+  \item \textbf{Objetos de valor y DTOs (WheelSpec, VehicleSnapshot, ServiceReceipt, ReceiptItem)}: Transportan especificaciones de llanta, estado de vehículos y comprobantes unificados inmutables entre capas.
+\end{itemize}
+
+\section{Código de Clientes y Explicación}
+
+\texttt{Client} depende únicamente de las interfaces \texttt{IVehicleVisitor} e \texttt{IVisitorView}, inyectadas por constructor. El controlador desconoce cómo almacena los vehículos \texttt{ServiceCenterFleet}, cómo calcula tarifas cada visitante y qué dispositivo usa \texttt{VisitorConsoleView} para imprimir. Tampoco captura datos por teclado, porque \texttt{VisitorConsoleMenu} conduce la interacción y le entrega valores primitivos ya validados. \texttt{Main} actúa como raíz de composición al leer la configuración externa con \texttt{ConfigLoader}, instanciar las capas y lanzar el menú.
+
+\begin{lstlisting}[caption={Raíz de composición en \texttt{Main}.}]
+public class Main {
+
+    /**
+     * Carga la configuración externa, ensambla las capas del módulo e inicia
+     * la vista interactiva.
+     *
+     * @param args argumentos de línea de comandos
+     */
+    public static void main(String[] args) {
+        ConfigLoader loader = new ConfigLoader();
+        Properties properties = loader.loadProperties();
+        WheelRegistry wheelCatalog = new WheelRegistry(loader.loadWheelSpecs());
+
+        ServiceCenterFleet fleet = loader.createFleet(properties, wheelCatalog);
+        IVehicleVisitor gasStation =
+                loader.createGasStationVisitor(properties);
+        IVehicleVisitor workshop =
+                loader.createMechanicWorkshopVisitor(properties);
+
+        IOFactory ioFactory = new IOFactory();
+        IIn in = ioFactory.consoleIn();
+        IOut out = ioFactory.consoleOut();
+
+        IVisitorView view = new VisitorConsoleView(out);
+        Client client = new Client(
+                fleet, wheelCatalog, gasStation, workshop, view);
+        VisitorConsoleMenu menu = new VisitorConsoleMenu(client, in, out);
+
+        menu.start();
     }
 }
 \end{lstlisting}
 
-En el estado inicial, \texttt{Bus}, \texttt{Uber} y \texttt{Motorcycle} devolvían un único nombre de llanta fijo mediante métodos propios como \texttt{getHeavyWheelSpecification()}. El nuevo diseño reemplaza esos métodos fijos por la entidad \texttt{WheelSpec} y el registro \texttt{WheelRegistry}. \texttt{WheelRegistry} lee el catálogo inicial desde el archivo \texttt{wheels.json} y agrupa las llantas por tipo de vehículo en el mapa \texttt{WHEELS\_BY\_VEHICLE}. Además, el método \texttt{registerWheel} agrega o actualiza tipos de llantas en memoria durante la ejecución sin tocar las clases de los vehículos.
+\begin{lstlisting}[caption={Cargador de archivos externos en \texttt{ConfigLoader}.}]
+final class ConfigLoader {
 
-\begin{lstlisting}[caption={Lectura de \texttt{wheels.json} y registro de llantas en \texttt{WheelRegistry}.}]
-public final class WheelRegistry {
+    private static final String CONFIG_RESOURCE =
+            "/co/edu/udistrital/visitor/config.properties";
+    private static final String WHEELS_RESOURCE =
+            "/co/edu/udistrital/visitor/wheels.csv";
 
-    private static final String DEFAULT_JSON_RESOURCE = "/wheels.json";
-    private static final Map<String, List<WheelSpec>> WHEELS_BY_VEHICLE = new LinkedHashMap<>();
+    private final Supplier<InputStream> configStreamSupplier;
+    private final Supplier<InputStream> wheelsStreamSupplier;
 
-    public static WheelSpec registerWheel(String vehicleType, String wheelName, double unitPrice) {
-        WheelSpec newSpec = new WheelSpec(vehicleType, wheelName, unitPrice);
-        String key = newSpec.getVehicleType().toUpperCase(Locale.ROOT);
-        List<WheelSpec> list = WHEELS_BY_VEHICLE.computeIfAbsent(key, k -> new ArrayList<>());
-
-        for (int i = 0; i < list.size(); i++) {
-            if (list.get(i).getName().equalsIgnoreCase(newSpec.getName())) {
-                list.set(i, newSpec);
-                return newSpec;
-            }
-        }
-        list.add(newSpec);
-        return newSpec;
+    ConfigLoader() {
+        this(
+                () -> ConfigLoader.class.getResourceAsStream(CONFIG_RESOURCE),
+                () -> ConfigLoader.class.getResourceAsStream(WHEELS_RESOURCE)
+        );
     }
 
-    public static List<WheelSpec> getWheelsForVehicleType(String vehicleType) {
-        if (vehicleType == null || vehicleType.trim().isEmpty()) {
-            throw new IllegalArgumentException("El tipo de vehículo no puede ser nulo ni vacío.");
-        }
-        List<WheelSpec> specs = WHEELS_BY_VEHICLE.get(vehicleType.trim().toUpperCase(Locale.ROOT));
-        if (specs == null || specs.isEmpty()) {
+    ConfigLoader(
+            Supplier<InputStream> configStreamSupplier,
+            Supplier<InputStream> wheelsStreamSupplier) {
+        if (configStreamSupplier == null || wheelsStreamSupplier == null) {
             throw new IllegalArgumentException(
-                    "No hay llantas registradas en el sistema para el tipo de vehículo: " + vehicleType);
+                    "Los proveedores de flujo de ConfigLoader no pueden ser "
+                            + "nulos.");
         }
-        return Collections.unmodifiableList(specs);
+        this.configStreamSupplier = configStreamSupplier;
+        this.wheelsStreamSupplier = wheelsStreamSupplier;
+    }
+
+    Properties loadProperties() {
+        Properties properties = new Properties();
+        try (InputStream input = configStreamSupplier.get()) {
+            if (input == null) {
+                throw new IllegalStateException(
+                        "No se encontró el archivo de configuración: "
+                                + CONFIG_RESOURCE);
+            }
+            properties.load(
+                    new InputStreamReader(input, StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new IllegalStateException(
+                    "Error al leer " + CONFIG_RESOURCE + ": "
+                            + e.getMessage(), e);
+        }
+        return properties;
+    }
+
+    ServiceCenterFleet createFleet(
+            Properties properties, WheelRegistry wheelCatalog) {
+        return new ServiceCenterFleet(
+                wheelCatalog,
+                readDouble(properties, "vehicle.epsilon"),
+                readInt(properties, "vehicle.bus.standard.wheels"),
+                readInt(properties, "vehicle.bus.articulated.wheels"),
+                readInt(properties, "vehicle.uber.wheels"),
+                readInt(properties, "vehicle.motorcycle.wheels")
+        );
+    }
+
+    GasStationVisitor createGasStationVisitor(Properties properties) {
+        return new GasStationVisitor(
+                readDouble(properties, "station.price.diesel"),
+                readDouble(properties, "station.price.euro.diesel"),
+                readDouble(properties, "station.price.regular.gasoline"),
+                readDouble(properties, "station.price.extra.gasoline"),
+                readInt(properties, "vehicle.motorcycle.high.displacement.cc")
+        );
+    }
+
+    MechanicWorkshopVisitor createMechanicWorkshopVisitor(
+            Properties properties) {
+        return new MechanicWorkshopVisitor(
+                readDouble(properties, "workshop.fee.bus.standard.calibration"),
+                readDouble(
+                        properties,
+                        "workshop.fee.bus.articulated.calibration"),
+                readDouble(properties, "workshop.fee.uber.urban.alignment"),
+                readDouble(properties, "workshop.fee.uber.hybrid.alignment"),
+                readDouble(
+                        properties,
+                        "workshop.fee.motorcycle.chain.adjustment"),
+                readDouble(
+                        properties,
+                        "workshop.fee.motorcycle.sport.balance"),
+                readInt(properties, "vehicle.motorcycle.high.displacement.cc")
+        );
+    }
+
+    List<WheelSpec> loadWheelSpecs() {
+        List<WheelSpec> specs = new ArrayList<>();
+        try (InputStream input = wheelsStreamSupplier.get()) {
+            if (input == null) {
+                throw new IllegalStateException(
+                        "No se encontró el catálogo de llantas: "
+                                + WHEELS_RESOURCE);
+            }
+            var reader = new BufferedReader(
+                    new InputStreamReader(input, StandardCharsets.UTF_8));
+            try (reader) {
+                String line;
+                int lineNumber = 0;
+                while ((line = reader.readLine()) != null) {
+                    lineNumber++;
+                    String stripped = line.strip();
+                    if (stripped.isEmpty() || stripped.startsWith("#")) {
+                        continue;
+                    }
+                    specs.add(parseWheelLine(stripped, lineNumber));
+                }
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException(
+                    "Error al leer " + WHEELS_RESOURCE + ": "
+                            + e.getMessage(), e);
+        }
+
+        if (specs.isEmpty()) {
+            throw new IllegalStateException(
+                    "El catálogo de llantas " + WHEELS_RESOURCE
+                            + " está vacío.");
+        }
+        return List.copyOf(specs);
+    }
+
+    private WheelSpec parseWheelLine(String line, int lineNumber) {
+        String[] parts = line.split(";", -1);
+        if (parts.length != 3) {
+            throw new IllegalStateException(
+                    "Línea inválida en " + WHEELS_RESOURCE + " ("
+                            + lineNumber + "): " + line);
+        }
+        try {
+            double price = Double.parseDouble(parts[2].strip());
+            return new WheelSpec(parts[0], parts[1], price);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalStateException(
+                    "Datos inválidos en " + WHEELS_RESOURCE + " ("
+                            + lineNumber + "): " + e.getMessage(), e);
+        }
+    }
+
+    private String readRequired(Properties properties, String key) {
+        String value = properties.getProperty(key);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException(
+                    "Falta la propiedad '" + key + "' en " + CONFIG_RESOURCE);
+        }
+        return value.strip();
+    }
+
+    private int readInt(Properties properties, String key) {
+        String raw = readRequired(properties, key);
+        try {
+            return Integer.parseInt(raw);
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException(
+                    "La propiedad '" + key + "' no es un entero válido: "
+                            + raw, e);
+        }
+    }
+
+    private double readDouble(Properties properties, String key) {
+        String raw = readRequired(properties, key);
+        try {
+            return Double.parseDouble(raw);
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException(
+                    "La propiedad '" + key + "' no es un decimal válido: "
+                            + raw, e);
+        }
     }
 }
 \end{lstlisting}
 
-\texttt{AbstractVehicle} ahora concentra los atributos \texttt{fuelSpecification} y \texttt{wheelSpec}, que antes estaban repartidos como métodos fijos en las subclases. El método \texttt{getVehicleType()} en \texttt{AbstractVehicle} obtiene el nombre de la subclase con \texttt{getClass().getSimpleName()}, eliminando esa sobrescritura en \texttt{Bus}, \texttt{Uber} y \texttt{Motorcycle}. El método \texttt{setWheelSpec} comprueba que la llanta recibida coincida con el tipo del vehículo antes de guardarla. Así, las subclases como \texttt{Bus} solo pasan sus claves de configuración al constructor padre y definen \texttt{accept}.
+\begin{lstlisting}[caption={Controlador de caja negra en \texttt{Client}.}]
+public class Client {
 
-\begin{lstlisting}[caption={Resolución de tipo por reflexión y atributos genéricos en \texttt{AbstractVehicle} y \texttt{Bus}.}]
-public abstract class AbstractVehicle implements IVehicle {
+    private final ServiceCenterFleet fleet;
+    private final WheelRegistry wheelCatalog;
+    private final IVehicleVisitor gasStationVisitor;
+    private final IVehicleVisitor workshopVisitor;
+    private final IVisitorView view;
 
-    private final String fuelSpecification;
-    private WheelSpec wheelSpec;
+    /**
+     * Construye el controlador inyectando las dependencias del modelo y de la
+     * vista.
+     *
+     * @param fleet             estructura que gestiona la flota de vehículos
+     * @param wheelCatalog      catálogo de especificaciones de llantas
+     * @param gasStationVisitor visitante de estación de servicio
+     * @param workshopVisitor   visitante de taller mecánico
+     * @param view              vista encargada de la presentación y errores
+     */
+    public Client(
+            ServiceCenterFleet fleet,
+            WheelRegistry wheelCatalog,
+            IVehicleVisitor gasStationVisitor,
+            IVehicleVisitor workshopVisitor,
+            IVisitorView view) {
+
+        if (fleet == null
+                || wheelCatalog == null
+                || gasStationVisitor == null
+                || workshopVisitor == null
+                || view == null) {
+            throw new IllegalArgumentException(
+                    "Las dependencias inyectadas en Client no pueden ser "
+                            + "nulas.");
+        }
+        this.fleet = fleet;
+        this.wheelCatalog = wheelCatalog;
+        this.gasStationVisitor = gasStationVisitor;
+        this.workshopVisitor = workshopVisitor;
+        this.view = view;
+    }
+
+    public boolean registerBus(
+            String plate,
+            double tankCapacity,
+            double currentFuel,
+            int wornWheels,
+            String wheelName,
+            boolean articulated) {
+
+        return execute(() -> view.showVehicleRegistered(
+                fleet.registerBus(
+                        plate, tankCapacity, currentFuel,
+                        wornWheels, wheelName, articulated)));
+    }
+
+    public boolean registerUber(
+            String plate,
+            double tankCapacity,
+            double currentFuel,
+            int wornWheels,
+            String wheelName,
+            boolean hybrid) {
+
+        return execute(() -> view.showVehicleRegistered(
+                fleet.registerUber(
+                        plate, tankCapacity, currentFuel,
+                        wornWheels, wheelName, hybrid)));
+    }
+
+    public boolean registerMotorcycle(
+            String plate,
+            double tankCapacity,
+            double currentFuel,
+            int wornWheels,
+            String wheelName,
+            int engineDisplacementCc) {
+
+        return execute(() -> view.showVehicleRegistered(
+                fleet.registerMotorcycle(
+                        plate, tankCapacity, currentFuel,
+                        wornWheels, wheelName, engineDisplacementCc)));
+    }
+
+    public boolean serviceVehicleAtGasStation(String licensePlate) {
+        return serviceSingleVehicle(licensePlate, gasStationVisitor);
+    }
+
+    public boolean serviceVehicleAtWorkshop(String licensePlate) {
+        return serviceSingleVehicle(licensePlate, workshopVisitor);
+    }
+
+    public boolean serviceFleetAtGasStation() {
+        return serviceEntireFleet(gasStationVisitor);
+    }
+
+    public boolean serviceFleetAtWorkshop() {
+        return serviceEntireFleet(workshopVisitor);
+    }
+
+    public boolean displayFleet() {
+        return execute(() -> view.showFleet(fleet.getVehicleSnapshots()));
+    }
+
+    public boolean displayWheelOptions(String vehicleTypeCode) {
+        return execute(() -> view.showWheelCatalog(
+                vehicleTypeCode,
+                wheelCatalog.getWheelsForVehicleType(vehicleTypeCode)));
+    }
+
+    public boolean registerWheelOption(
+            String vehicleTypeCode, String wheelName, double unitPrice) {
+        return execute(() -> view.showWheelRegistered(
+                wheelCatalog.registerWheel(
+                        vehicleTypeCode, wheelName, unitPrice)));
+    }
+
+    public List<String> listWheelNames(String vehicleTypeCode) {
+        try {
+            List<WheelSpec> specs =
+                    wheelCatalog.getWheelsForVehicleType(vehicleTypeCode);
+            List<String> names = new ArrayList<>(specs.size());
+            for (WheelSpec spec : specs) {
+                names.add(spec.name());
+            }
+            return List.copyOf(names);
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            view.showError(e.getMessage());
+            return List.of();
+        }
+    }
+
+    public boolean hasRegisteredVehicles() {
+        return !fleet.isEmpty();
+    }
+
+    public boolean existsVehicle(String licensePlate) {
+        return fleet.existsVehicle(licensePlate);
+    }
+
+    private boolean serviceSingleVehicle(
+            String licensePlate, IVehicleVisitor visitor) {
+        return execute(() -> {
+            view.showVehicleState(fleet.findVehicleSnapshot(licensePlate));
+            ServiceReceipt receipt =
+                    fleet.applyVisitorToVehicle(licensePlate, visitor);
+            view.showServiceReceipt(receipt);
+            view.showVehicleState(fleet.findVehicleSnapshot(licensePlate));
+        });
+    }
+
+    private boolean serviceEntireFleet(IVehicleVisitor visitor) {
+        return execute(
+                () -> view.showBatchReceipts(fleet.applyVisitorToAll(visitor)));
+    }
+
+    private boolean execute(Runnable action) {
+        try {
+            action.run();
+            return true;
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            view.showError(e.getMessage());
+            return false;
+        }
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Contrato de presentación en \texttt{IVisitorView}.}]
+public interface IVisitorView {
+
+    /**
+     * Muestra la confirmación y el estado inicial de un vehículo registrado.
+     *
+     * @param snapshot instantánea del vehículo creado
+     */
+    void showVehicleRegistered(VehicleSnapshot snapshot);
+
+    /**
+     * Muestra el estado técnico actual de un vehículo consultado.
+     *
+     * @param snapshot instantánea del vehículo
+     */
+    void showVehicleState(VehicleSnapshot snapshot);
+
+    /**
+     * Muestra el listado completo de vehículos registrados en la flota.
+     *
+     * @param vehicles lista de instantáneas de la flota
+     */
+    void showFleet(List<VehicleSnapshot> vehicles);
+
+    /**
+     * Muestra el comprobante detallado resultante de aplicar un visitante a un
+     * vehículo.
+     *
+     * @param receipt comprobante de la operación
+     */
+    void showServiceReceipt(ServiceReceipt receipt);
+
+    /**
+     * Muestra los comprobantes resultantes de aplicar un visitante a toda la
+     * flota.
+     *
+     * @param receipts lista de comprobantes generados
+     */
+    void showBatchReceipts(List<ServiceReceipt> receipts);
+
+    /**
+     * Muestra las especificaciones de llantas disponibles en el catálogo para
+     * un tipo de vehículo.
+     *
+     * @param vehicleType tipo de vehículo consultado
+     * @param wheels      lista de especificaciones compatibles
+     */
+    void showWheelCatalog(String vehicleType, List<WheelSpec> wheels);
+
+    /**
+     * Muestra la confirmación de una llanta registrada o actualizada en el
+     * catálogo.
+     *
+     * @param wheel especificación de llanta registrada
+     */
+    void showWheelRegistered(WheelSpec wheel);
+
+    /**
+     * Muestra un mensaje de error controlado originado por validación o estado
+     * inválido.
+     *
+     * @param message descripción legible del error
+     */
+    void showError(String message);
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Formateo de resultados en \texttt{VisitorConsoleView}.}]
+public class VisitorConsoleView implements IVisitorView {
+
+    private static final String SEPARATOR =
+            "-------------------------------------------------------";
+
+    private static final Map<String, String> SERVICE_LABELS = Map.of(
+            "GAS_STATION", "Estación de Servicio",
+            "MECHANIC_WORKSHOP", "Taller Mecánico"
+    );
+
+    private static final Map<String, String> STATUS_LABELS = Map.of(
+            "SERVICED", "Atendido",
+            "ALREADY_FULL", "Omitido (tanque lleno)",
+            "NO_WORN_WHEELS", "Omitido (sin ruedas desgastadas)"
+    );
+
+    private static final Map<String, String> ITEM_CODE_LABELS = Map.ofEntries(
+            Map.entry("DIESEL_B10", "ACPM Diésel B10"),
+            Map.entry(
+                    "DIESEL_EURO_VI",
+                    "ACPM Diésel Euro VI Ultra Bajo Azufre"),
+            Map.entry("REGULAR_GASOLINE", "Gasolina Corriente 87 Octanos"),
+            Map.entry("EXTRA_GASOLINE", "Gasolina Extra 95 Octanos"),
+            Map.entry(
+                    "BUS_STANDARD_CALIBRATION",
+                    "Calibración de eje estándar"),
+            Map.entry(
+                    "BUS_ARTICULATED_CALIBRATION",
+                    "Calibración neumática de articulación"),
+            Map.entry("UBER_URBAN_ALIGNMENT", "Alineación urbana básica"),
+            Map.entry(
+                    "UBER_HYBRID_ALIGNMENT",
+                    "Alineación y diagnóstico de freno regenerativo"),
+            Map.entry(
+                    "MOTORCYCLE_CHAIN_ADJUSTMENT",
+                    "Ajuste de kit de arrastre y cadena"),
+            Map.entry(
+                    "MOTORCYCLE_SPORT_BALANCE",
+                    "Balanceo dinámico deportivo")
+    );
+
+    private final IOut out;
+
+    /**
+     * Construye la vista de consola con la abstracción de salida inyectada.
+     *
+     * @param out abstracción de salida proveniente de {@code CommonIO}
+     */
+    public VisitorConsoleView(IOut out) {
+        if (out == null) {
+            throw new IllegalArgumentException(
+                    "La abstracción de salida no puede ser nula.");
+        }
+        this.out = out;
+    }
 
     @Override
-    public final String getVehicleType() {
+    public void showVehicleRegistered(VehicleSnapshot snapshot) {
+        out.showLine(SEPARATOR);
+        out.showLine("Vehículo registrado:");
+        printSnapshotLines(snapshot);
+        out.showLine(SEPARATOR);
+    }
+
+    @Override
+    public void showVehicleState(VehicleSnapshot snapshot) {
+        out.showLine(SEPARATOR);
+        out.showLine("Estado del vehículo:");
+        printSnapshotLines(snapshot);
+        out.showLine(SEPARATOR);
+    }
+
+    @Override
+    public void showFleet(List<VehicleSnapshot> vehicles) {
+        out.showLine(SEPARATOR);
+        if (vehicles.isEmpty()) {
+            out.showLine("No hay vehículos registrados en la flota.");
+            out.showLine(SEPARATOR);
+            return;
+        }
+        out.showLine(
+                "Flota registrada (" + vehicles.size() + " vehículo(s)):");
+        for (int i = 0; i < vehicles.size(); i++) {
+            out.showLine("  [" + (i + 1) + "]");
+            printSnapshotLines(vehicles.get(i));
+            out.showLine(SEPARATOR);
+        }
+    }
+
+    @Override
+    public void showServiceReceipt(ServiceReceipt receipt) {
+        out.showLine(SEPARATOR);
+        printReceiptLines(receipt);
+        out.showLine(SEPARATOR);
+    }
+
+    @Override
+    public void showBatchReceipts(List<ServiceReceipt> receipts) {
+        out.showLine(SEPARATOR);
+        out.showLine(
+                "Resultado por lotes (" + receipts.size() + " vehículo(s)):");
+        double grandTotal = 0.0;
+        for (ServiceReceipt receipt : receipts) {
+            out.showLine(SEPARATOR);
+            printReceiptLines(receipt);
+            grandTotal += receipt.totalCost();
+        }
+        out.showLine(SEPARATOR);
+        out.showLine(String.format(
+                Locale.US, "  Total consolidado: $%,.2f", grandTotal));
+        out.showLine(SEPARATOR);
+    }
+
+    @Override
+    public void showWheelCatalog(String vehicleType, List<WheelSpec> wheels) {
+        out.showLine(
+                "Opciones de llanta registradas para "
+                        + formatVehicleType(vehicleType) + ":");
+        for (int i = 0; i < wheels.size(); i++) {
+            WheelSpec spec = wheels.get(i);
+            out.showLine(String.format(
+                    Locale.US, "  %d. %s ($%,.2f c/u)",
+                    i + 1, spec.name(), spec.unitPrice()));
+        }
+    }
+
+    @Override
+    public void showWheelRegistered(WheelSpec wheel) {
+        out.showLine(SEPARATOR);
+        out.showLine("Especificación de llanta registrada:");
+        out.showLine(
+                "  Tipo compatible : "
+                        + formatVehicleType(wheel.vehicleType()));
+        out.showLine("  Referencia      : " + wheel.name());
+        out.showLine(String.format(
+                Locale.US, "  Precio unitario : $%,.2f", wheel.unitPrice()));
+        out.showLine(SEPARATOR);
+    }
+
+    @Override
+    public void showError(String message) {
+        out.showError(message);
+    }
+
+    private void printSnapshotLines(VehicleSnapshot snapshot) {
+        out.showLine(
+                "  Tipo               : "
+                        + formatVehicleType(snapshot.vehicleType()));
+        out.showLine("  Placa              : " + snapshot.licensePlate());
+        out.showLine(
+                "  Detalle técnico    : " + formatVariantDetail(snapshot));
+        out.showLine(String.format(
+                Locale.US, "  Combustible        : %.2f / %.2f gal",
+                snapshot.currentFuel(), snapshot.tankCapacity()));
+        out.showLine(
+                "  Ruedas desgastadas : "
+                        + snapshot.wornWheels() + " / "
+                        + snapshot.totalWheels());
+        out.showLine(String.format(
+                Locale.US, "  Llanta equipada    : %s ($%,.2f)",
+                snapshot.wheelSpec().name(),
+                snapshot.wheelSpec().unitPrice()));
+    }
+
+    private void printReceiptLines(ServiceReceipt receipt) {
+        String serviceLabel = SERVICE_LABELS.getOrDefault(
+                receipt.serviceCode(), receipt.serviceCode());
+        String statusLabel = STATUS_LABELS.getOrDefault(
+                receipt.statusCode(), receipt.statusCode());
+        out.showLine("  Servicio           : " + serviceLabel);
+        out.showLine(
+                "  Vehículo           : "
+                        + formatVehicleType(receipt.vehicleType())
+                        + " (" + receipt.licensePlate() + ")");
+        out.showLine("  Estado             : " + statusLabel);
+
+        if (receipt.items().isEmpty()) {
+            return;
+        }
+        for (ServiceReceipt.ReceiptItem item : receipt.items()) {
+            printReceiptItem(item);
+        }
+        out.showLine(String.format(
+                Locale.US, "  Total facturado    : $%,.2f",
+                receipt.totalCost()));
+    }
+
+    private void printReceiptItem(ServiceReceipt.ReceiptItem item) {
+        String detail = ITEM_CODE_LABELS.getOrDefault(
+                item.itemCode(), item.itemCode());
+        switch (item.itemType()) {
+            case "FUEL" -> {
+                out.showLine("  Combustible        : " + detail);
+                out.showLine(String.format(
+                        Locale.US, "  Galones cargados   : %.2f gal",
+                        item.quantity()));
+                out.showLine(String.format(
+                        Locale.US, "  Precio por galón   : $%,.2f",
+                        item.unitPrice()));
+            }
+            case "WHEEL" -> {
+                out.showLine("  Pieza vendida      : " + detail);
+                out.showLine(
+                        "  Ruedas instaladas  : "
+                                + (int) item.quantity() + " unidad(es)");
+                out.showLine(String.format(
+                        Locale.US, "  Precio unitario    : $%,.2f",
+                        item.unitPrice()));
+            }
+            case "EXTRA_SERVICE" -> {
+                out.showLine("  Servicio técnico   : " + detail);
+                out.showLine(String.format(
+                        Locale.US, "  Tarifa técnica     : $%,.2f",
+                        item.subtotal()));
+            }
+            default -> out.showLine(String.format(
+                    Locale.US, "  %-18s : %s ($%,.2f)",
+                    item.itemType(), detail, item.subtotal()));
+        }
+    }
+
+    private String formatVehicleType(String vehicleType) {
+        return switch (vehicleType.toUpperCase(Locale.ROOT)) {
+            case "BUS" -> "Bus";
+            case "UBER" -> "Uber";
+            case "MOTORCYCLE" -> "Motocicleta";
+            default -> vehicleType;
+        };
+    }
+
+    private String formatVariantDetail(VehicleSnapshot snapshot) {
+        return switch (snapshot.vehicleType().toUpperCase(Locale.ROOT)) {
+            case "BUS" -> snapshot.specialVariant()
+                    ? "Bus articulado" : "Bus estándar";
+            case "UBER" -> snapshot.specialVariant()
+                    ? "Motorización híbrida" : "Combustión convencional";
+            case "MOTORCYCLE" -> snapshot.displacementCc() + " cc";
+            default -> "Estándar";
+        };
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Menú interactivo en \texttt{VisitorConsoleMenu}.}]
+public class VisitorConsoleMenu {
+
+    private record MenuOption(String label, BooleanSupplier action) {
+
+        private MenuOption {
+            if (label == null || label.isBlank()) {
+                throw new IllegalArgumentException(
+                        "El enunciado de la opción no puede ser nulo ni "
+                                + "vacío.");
+            }
+            if (action == null) {
+                throw new IllegalArgumentException(
+                        "La acción de la opción no puede ser nula.");
+            }
+        }
+
+        static MenuOption of(String label, Runnable action) {
+            return of(label, action, true);
+        }
+
+        static MenuOption exit(String label, Runnable action) {
+            return of(label, action, false);
+        }
+
+        private static MenuOption of(
+                String label, Runnable action, boolean continueRunning) {
+            if (action == null) {
+                throw new IllegalArgumentException(
+                        "La acción de la opción no puede ser nula.");
+            }
+            return new MenuOption(label, () -> {
+                action.run();
+                return continueRunning;
+            });
+        }
+    }
+
+    @FunctionalInterface
+    private interface VehicleRegistrar {
+        void register(
+                String plate,
+                double tankCapacity,
+                double currentFuel,
+                String wheelName);
+    }
+
+    private record VehicleTypeOption(
+            String code, String label, VehicleRegistrar registrar) {
+
+        private VehicleTypeOption {
+            if (code == null || code.isBlank()
+                    || label == null || label.isBlank()
+                    || registrar == null) {
+                throw new IllegalArgumentException(
+                        "La opción de tipo de vehículo requiere código, "
+                                + "etiqueta y registrador válidos.");
+            }
+        }
+    }
+
+    private final Client client;
+    private final IIn in;
+    private final IOut out;
+    private final Map<Integer, MenuOption> mainMenuOptions;
+    private final Map<Integer, VehicleTypeOption> vehicleTypeOptions;
+
+    /**
+     * Construye el menú interactivo inyectando el controlador y las primitivas
+     * de E/S.
+     *
+     * @param client controlador de caja negra
+     * @param in     abstracción de entrada
+     * @param out    abstracción de salida
+     */
+    public VisitorConsoleMenu(Client client, IIn in, IOut out) {
+        if (client == null || in == null || out == null) {
+            throw new IllegalArgumentException(
+                    "Las dependencias de VisitorConsoleMenu no pueden ser "
+                            + "nulas.");
+        }
+        this.client = client;
+        this.in = in;
+        this.out = out;
+        this.mainMenuOptions = buildMainMenuOptions();
+        this.vehicleTypeOptions = buildVehicleTypeOptions();
+    }
+
+    /**
+     * Inicia el ciclo interactivo del menú principal y libera la entrada al
+     * finalizar.
+     */
+    public void start() {
+        out.showLine("=======================================================");
+        out.showLine("   ESTACIÓN DE SERVICIO Y TALLER MECÁNICO (VISITOR)");
+        out.showLine("=======================================================");
+
+        boolean running = true;
+        try {
+            while (running) {
+                try {
+                    printMenu();
+                    int option = readInt("Seleccione una opción: ");
+                    MenuOption selected = mainMenuOptions.get(option);
+                    if (selected == null) {
+                        out.showError("Opción fuera de rango.");
+                    } else {
+                        running = selected.action().getAsBoolean();
+                    }
+                } catch (NoSuchElementException e) {
+                    out.showLine("Entrada finalizada. Cerrando menú...");
+                    running = false;
+                } catch (IllegalArgumentException | IllegalStateException e) {
+                    out.showError(e.getMessage());
+                }
+            }
+        } finally {
+            in.close();
+        }
+    }
+
+    private Map<Integer, MenuOption> buildMainMenuOptions() {
+        Map<Integer, MenuOption> options = new LinkedHashMap<>();
+        options.put(1, MenuOption.of(
+                "Registrar un nuevo vehículo (Bus, Uber o Motocicleta)",
+                this::handleRegisterVehicle));
+        options.put(2, MenuOption.of(
+                "Atender vehículo en Estación de Servicio (por placa)",
+                () -> handleSingleService(true)));
+        options.put(3, MenuOption.of(
+                "Atender vehículo en Taller Mecánico (por placa)",
+                () -> handleSingleService(false)));
+        options.put(4, MenuOption.of(
+                "Atender toda la flota en Estación de Servicio",
+                () -> handleFleetService(true)));
+        options.put(5, MenuOption.of(
+                "Atender toda la flota en Taller Mecánico",
+                () -> handleFleetService(false)));
+        options.put(6, MenuOption.of(
+                "Consultar vehículos registrados", client::displayFleet));
+        options.put(7, MenuOption.of(
+                "Registrar nuevo tipo de llanta en el taller",
+                this::handleRegisterWheel));
+        options.put(0, MenuOption.exit(
+                "Salir", () -> out.showLine("Finalizando programa...")));
+        return Collections.unmodifiableMap(options);
+    }
+
+    private Map<Integer, VehicleTypeOption> buildVehicleTypeOptions() {
+        Map<Integer, VehicleTypeOption> options = new LinkedHashMap<>();
+        options.put(1, new VehicleTypeOption(
+                "BUS", "Bus", this::registerBusWithDetails));
+        options.put(2, new VehicleTypeOption(
+                "UBER", "Uber", this::registerUberWithDetails));
+        options.put(3, new VehicleTypeOption(
+                "MOTORCYCLE", "Motocicleta",
+                this::registerMotorcycleWithDetails));
+        return Collections.unmodifiableMap(options);
+    }
+
+    private void printMenu() {
+        out.showLine("\nMenú Principal:");
+        mainMenuOptions.forEach(
+                (key, option) -> out.showLine(key + ". " + option.label()));
+    }
+
+    private void handleRegisterVehicle() {
+        VehicleTypeOption selectedType = selectVehicleType();
+
+        String plate = readNonBlankText("Ingrese la placa: ");
+        if (client.existsVehicle(plate)) {
+            out.showError("Ya existe un vehículo registrado con esa placa.");
+            return;
+        }
+
+        double tankCapacity = readPositiveDouble(
+                "Ingrese la capacidad del tanque (galones): ");
+        double currentFuel = readDoubleInRange(
+                "Ingrese el combustible actual (galones): ",
+                0.0,
+                tankCapacity);
+        String selectedWheel = selectWheelName(selectedType.code());
+
+        selectedType.registrar().register(
+                plate, tankCapacity, currentFuel, selectedWheel);
+    }
+
+    private void registerBusWithDetails(
+            String plate,
+            double tankCapacity,
+            double currentFuel,
+            String wheelName) {
+
+        boolean articulated = readYesNo("¿Es un bus articulado? (S/N): ");
+        int wornWheels = readNonNegativeInt(
+                "Ingrese la cantidad de ruedas desgastadas: ");
+        client.registerBus(
+                plate, tankCapacity, currentFuel,
+                wornWheels, wheelName, articulated);
+    }
+
+    private void registerUberWithDetails(
+            String plate,
+            double tankCapacity,
+            double currentFuel,
+            String wheelName) {
+
+        boolean hybrid = readYesNo(
+                "¿Cuenta con motorización híbrida? (S/N): ");
+        int wornWheels = readNonNegativeInt(
+                "Ingrese la cantidad de ruedas desgastadas: ");
+        client.registerUber(
+                plate, tankCapacity, currentFuel,
+                wornWheels, wheelName, hybrid);
+    }
+
+    private void registerMotorcycleWithDetails(
+            String plate,
+            double tankCapacity,
+            double currentFuel,
+            String wheelName) {
+
+        int displacementCc = readPositiveInt(
+                "Ingrese el cilindraje en cc (ej. 250): ");
+        int wornWheels = readNonNegativeInt(
+                "Ingrese la cantidad de ruedas desgastadas: ");
+        client.registerMotorcycle(
+                plate, tankCapacity, currentFuel,
+                wornWheels, wheelName, displacementCc);
+    }
+
+    private void handleSingleService(boolean gasStation) {
+        if (!client.hasRegisteredVehicles()) {
+            out.showError("No hay vehículos registrados en la flota.");
+            return;
+        }
+        String plate = readNonBlankText("Ingrese la placa del vehículo: ");
+        if (gasStation) {
+            client.serviceVehicleAtGasStation(plate);
+        } else {
+            client.serviceVehicleAtWorkshop(plate);
+        }
+    }
+
+    private void handleFleetService(boolean gasStation) {
+        if (!client.hasRegisteredVehicles()) {
+            out.showError("No hay vehículos registrados en la flota.");
+            return;
+        }
+        if (gasStation) {
+            client.serviceFleetAtGasStation();
+        } else {
+            client.serviceFleetAtWorkshop();
+        }
+    }
+
+    private void handleRegisterWheel() {
+        VehicleTypeOption selectedType = selectVehicleType();
+        String wheelName = readNonBlankText(
+                "Ingrese el nombre o referencia de la nueva llanta: ");
+        double unitPrice = readPositiveDouble(
+                "Ingrese el precio unitario de la llanta: ");
+        client.registerWheelOption(selectedType.code(), wheelName, unitPrice);
+    }
+
+    private VehicleTypeOption selectVehicleType() {
+        out.showLine("\nTipo de vehículo:");
+        vehicleTypeOptions.forEach(
+                (key, option) -> out.showLine(key + ". " + option.label()));
+        int choice = readInt("Seleccione tipo: ");
+        VehicleTypeOption selected = vehicleTypeOptions.get(choice);
+        if (selected == null) {
+            throw new IllegalArgumentException(
+                    "Tipo de vehículo fuera de rango.");
+        }
+        return selected;
+    }
+
+    private String selectWheelName(String typeCode) {
+        List<String> names = client.listWheelNames(typeCode);
+        if (names.isEmpty()) {
+            throw new IllegalStateException(
+                    "No existen llantas registradas para el tipo "
+                            + "seleccionado.");
+        }
+        client.displayWheelOptions(typeCode);
+        int choice = readIntInRange(
+                "Seleccione la llanta (1 - " + names.size() + "): ",
+                1,
+                names.size());
+        return names.get(choice - 1);
+    }
+
+    private int readInt(String prompt) {
+        out.show(prompt);
+        return in.nextInt();
+    }
+
+    private String readNonBlankText(String prompt) {
+        out.show(prompt);
+        String text = in.nextLine();
+        if (text == null || text.isBlank()) {
+            throw new IllegalArgumentException(
+                    "El valor ingresado no puede estar vacío.");
+        }
+        return text.strip();
+    }
+
+    private int readIntInRange(String prompt, int min, int max) {
+        out.show(prompt);
+        int value = in.nextInt();
+        if (value < min || value > max) {
+            throw new IllegalArgumentException(
+                    "El valor debe estar entre " + min + " y " + max + ".");
+        }
+        return value;
+    }
+
+    private int readNonNegativeInt(String prompt) {
+        out.show(prompt);
+        int value = in.nextInt();
+        if (value < 0) {
+            throw new IllegalArgumentException(
+                    "El valor entero no puede ser negativo.");
+        }
+        return value;
+    }
+
+    private int readPositiveInt(String prompt) {
+        out.show(prompt);
+        int value = in.nextInt();
+        if (value <= 0) {
+            throw new IllegalArgumentException(
+                    "El valor entero debe ser mayor que cero.");
+        }
+        return value;
+    }
+
+    private double readPositiveDouble(String prompt) {
+        out.show(prompt);
+        double value = in.nextDouble();
+        if (!Double.isFinite(value) || value <= 0) {
+            throw new IllegalArgumentException(
+                    "El valor decimal debe ser finito y mayor que cero.");
+        }
+        return value;
+    }
+
+    private double readDoubleInRange(String prompt, double min, double max) {
+        out.show(prompt);
+        double value = in.nextDouble();
+        if (!Double.isFinite(value) || value < min || value > max) {
+            throw new IllegalArgumentException(
+                    "El valor decimal debe estar entre "
+                            + min + " y " + max + ".");
+        }
+        return value;
+    }
+
+    private boolean readYesNo(String prompt) {
+        String response = readNonBlankText(prompt).toUpperCase(Locale.ROOT);
+        if ("S".equals(response)
+                || "SI".equals(response)
+                || "SÍ".equals(response)) {
+            return true;
+        }
+        if ("N".equals(response) || "NO".equals(response)) {
+            return false;
+        }
+        throw new IllegalArgumentException(
+                "Respuesta inválida. Ingrese S o N.");
+    }
+}
+\end{lstlisting}
+
+\section{Pruebas}
+
+\subsection{Atención diferenciada e invocación por lotes}
+
+El escenario registra un bus estándar de placa \texttt{BUS777} (tanque 60 gal, actual 20 gal, 2 ruedas desgastadas, llanta de \$1.650.000), un Uber híbrido \texttt{UBR101} (tanque 12 gal, actual 4 gal, 1 rueda) y una motocicleta \texttt{MOT303} de 300 cc (tanque 4 gal, actual 1,5 gal, 1 rueda). Como resultado esperado, \texttt{GasStationVisitor} suministra diésel B10 al bus (\$440.000) y gasolina extra a los demás; luego \texttt{MechanicWorkshopVisitor} instala las ruedas sumando calibración, alineación o balanceo deportivo. Al ejecutar el lote sobre toda la flota, el vehículo ya tanqueado devuelve un comprobante con estado \texttt{ALREADY\_FULL} con costo \$0 sin abortar los siguientes elementos.
+
+\begin{figure}[H]
+  \centering
+  \imagenSegura{Prueba1.png}
+  \caption{Ejecución de atención diferenciada en estación y taller}
+  \label{fig:prueba1}
+\end{figure}
+
+\subsection{Protección de invariantes y extensibilidad del patrón}
+
+Este escenario prueba placas en blanco, valores \texttt{Double.NaN} en capacidad o combustible, llantas incompatibles entre \texttt{Bus}, \texttt{Uber} y \texttt{Motorcycle}, y consultas de placas inexistentes. Como resultado esperado, el modelo lanza \texttt{IllegalArgumentException}, el controlador \texttt{Client} captura el fallo devolviendo \texttt{false} y \texttt{VisitorConsoleView} reporta el error sin interrumpir la sesión. Además, la prueba \texttt{ServiceCenterFleetTest} registra una operación visitante anónima nueva sobre los tres vehículos y comprueba la facturación independiente sin editar ninguna clase de vehículo.
+
+\begin{figure}[H]
+  \centering
+  \imagenSegura{Prueba2.png}
+  \caption{Validación de invariantes y extensión con un visitante nuevo}
+  \label{fig:prueba2}
+\end{figure}
+
+\section{Código del Modelo}
+\label{sec:resto_codigo}
+
+Las interfaces, registros, enumeraciones y clases concretas del dominio implementan la jerarquía de vehículos, el catálogo de llantas y los visitantes en el paquete \texttt{model}.
+
+\begin{lstlisting}[caption={Registro \texttt{WheelSpec} (Especificación inmutable de llanta).}]
+public record WheelSpec(String vehicleType, String name, double unitPrice) {
+
+    /**
+     * Valida y normaliza los atributos de la especificación de llanta.
+     */
+    public WheelSpec {
+        if (vehicleType == null || vehicleType.isBlank()) {
+            throw new IllegalArgumentException(
+                    "El tipo de vehículo compatible de la llanta no puede "
+                            + "ser nulo ni vacío.");
+        }
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException(
+                    "El nombre de la llanta no puede ser nulo ni vacío.");
+        }
+        if (!Double.isFinite(unitPrice) || unitPrice <= 0) {
+            throw new IllegalArgumentException(
+                    "El precio unitario debe ser un número finito mayor "
+                            + "que cero.");
+        }
+        vehicleType = vehicleType.strip();
+        name = name.strip();
+    }
+
+    /**
+     * Indica si esta especificación de llanta es compatible con el tipo de
+     * vehículo consultado.
+     *
+     * @param targetType tipo de vehículo a comprobar
+     * @return {@code true} si coincide sin distinguir mayúsculas
+     */
+    public boolean isCompatibleWith(String targetType) {
+        return targetType != null
+                && vehicleType.equalsIgnoreCase(targetType.strip());
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Registro \texttt{VehicleSnapshot} (Instantánea tipada de vehículo).}]
+public record VehicleSnapshot(
+        String vehicleType,
+        String licensePlate,
+        double currentFuel,
+        double tankCapacity,
+        int wornWheels,
+        int totalWheels,
+        WheelSpec wheelSpec,
+        boolean specialVariant,
+        int displacementCc) {
+
+    public VehicleSnapshot {
+        if (vehicleType == null || vehicleType.isBlank()) {
+            throw new IllegalArgumentException(
+                    "El tipo de vehículo de la instantánea no puede ser nulo "
+                            + "ni vacío.");
+        }
+        if (licensePlate == null || licensePlate.isBlank()) {
+            throw new IllegalArgumentException(
+                    "La placa de la instantánea no puede ser nula ni vacía.");
+        }
+        if (!Double.isFinite(tankCapacity) || tankCapacity <= 0) {
+            throw new IllegalArgumentException(
+                    "La capacidad del tanque debe ser finita y mayor que "
+                            + "cero.");
+        }
+        if (!Double.isFinite(currentFuel)
+                || currentFuel < 0
+                || currentFuel > tankCapacity) {
+            throw new IllegalArgumentException(
+                    "El combustible actual debe ser finito y estar dentro de "
+                            + "la capacidad.");
+        }
+        if (totalWheels <= 0) {
+            throw new IllegalArgumentException(
+                    "El total de ruedas debe ser mayor que cero.");
+        }
+        if (wornWheels < 0 || wornWheels > totalWheels) {
+            throw new IllegalArgumentException(
+                    "Las ruedas desgastadas deben estar entre 0 y "
+                            + totalWheels + ".");
+        }
+        if (wheelSpec == null) {
+            throw new IllegalArgumentException(
+                    "La especificación de llanta de la instantánea no puede "
+                            + "ser nula.");
+        }
+        if (displacementCc < 0) {
+            throw new IllegalArgumentException(
+                    "El cilindraje de la instantánea no puede ser negativo.");
+        }
+        vehicleType = vehicleType.strip();
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Registro \texttt{ServiceReceipt} (Comprobante unificado de servicio).}]
+public record ServiceReceipt(
+        String serviceCode,
+        String statusCode,
+        String vehicleType,
+        String licensePlate,
+        List<ReceiptItem> items,
+        double totalCost) {
+
+    /**
+     * Línea individual de producto o servicio técnico dentro del comprobante.
+     *
+     * @param itemType  categoría del ítem
+     * @param itemCode  código o referencia del producto o servicio
+     * @param quantity  cantidad aplicada
+     * @param unitPrice tarifa unitaria
+     * @param subtotal  valor total de la línea
+     */
+    public record ReceiptItem(
+            String itemType,
+            String itemCode,
+            double quantity,
+            double unitPrice,
+            double subtotal) {
+
+        public ReceiptItem {
+            requireNonBlank(itemType, "tipo de ítem");
+            requireNonBlank(itemCode, "código de ítem");
+            if (!Double.isFinite(quantity) || quantity <= 0) {
+                throw new IllegalArgumentException(
+                        "La cantidad del ítem debe ser finita y mayor que "
+                                + "cero.");
+            }
+            requireNonNegativeFinite(unitPrice, "precio unitario");
+            requireNonNegativeFinite(subtotal, "subtotal");
+        }
+    }
+
+    public ServiceReceipt {
+        requireNonBlank(serviceCode, "código de servicio");
+        requireNonBlank(statusCode, "código de estado");
+        requireNonBlank(vehicleType, "tipo de vehículo");
+        requireNonBlank(licensePlate, "placa");
+        if (items == null) {
+            throw new IllegalArgumentException(
+                    "La lista de ítems del comprobante no puede ser nula.");
+        }
+        items = List.copyOf(items);
+        requireNonNegativeFinite(totalCost, "costo total");
+    }
+
+    /**
+     * Construye un comprobante sin cobro cuando el vehículo no requiere
+     * atención en el servicio solicitado.
+     *
+     * @param serviceCode  código del servicio solicitado
+     * @param statusCode   código del motivo de omisión
+     * @param vehicleType  nombre de clase del vehículo
+     * @param licensePlate placa del vehículo
+     * @return comprobante con lista vacía y costo en cero
+     */
+    public static ServiceReceipt skipped(
+            String serviceCode,
+            String statusCode,
+            String vehicleType,
+            String licensePlate) {
+
+        return new ServiceReceipt(
+                serviceCode,
+                statusCode,
+                vehicleType,
+                licensePlate,
+                List.of(),
+                0.0
+        );
+    }
+
+    private static void requireNonBlank(String value, String label) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(
+                    "El campo '" + label + "' del comprobante no puede ser "
+                            + "nulo ni vacío.");
+        }
+    }
+
+    private static void requireNonNegativeFinite(double value, String label) {
+        if (!Double.isFinite(value) || value < 0) {
+            throw new IllegalArgumentException(
+                    "El campo '" + label
+                            + "' debe ser finito y no negativo.");
+        }
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Clase \texttt{WheelRegistry} (Catálogo en memoria de llantas).}]
+public final class WheelRegistry {
+
+    private final Map<String, Map<String, WheelSpec>> wheelsByType;
+
+    /**
+     * Construye el catálogo a partir de una lista inicial de especificaciones.
+     *
+     * @param initialWheels lista inicial de llantas desde configuración
+     */
+    public WheelRegistry(List<WheelSpec> initialWheels) {
+        if (initialWheels == null || initialWheels.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "La lista inicial de llantas no puede ser nula ni vacía.");
+        }
+        this.wheelsByType = new LinkedHashMap<>();
+        for (WheelSpec spec : initialWheels) {
+            if (spec == null) {
+                throw new IllegalArgumentException(
+                        "Ninguna especificación inicial de llanta puede ser "
+                                + "nula.");
+            }
+            addOrReplace(spec);
+        }
+    }
+
+    public WheelSpec registerWheel(
+            String vehicleType, String wheelName, double unitPrice) {
+        return addOrReplace(new WheelSpec(vehicleType, wheelName, unitPrice));
+    }
+
+    public List<WheelSpec> getWheelsForVehicleType(String vehicleType) {
+        return List.copyOf(requireEntries(vehicleType).values());
+    }
+
+    public WheelSpec getDefaultWheelForVehicleType(String vehicleType) {
+        return requireEntries(vehicleType).values().iterator().next();
+    }
+
+    public WheelSpec findWheelForVehicleType(
+            String vehicleType, String wheelName) {
+        if (wheelName == null || wheelName.isBlank()) {
+            return getDefaultWheelForVehicleType(vehicleType);
+        }
+        String targetName = wheelName.strip();
+        WheelSpec found = requireEntries(vehicleType)
+                .get(normalizeKey(targetName));
+        if (found == null) {
+            throw new IllegalArgumentException(
+                    "La llanta '" + targetName
+                            + "' no está registrada para el tipo de vehículo "
+                            + vehicleType + ".");
+        }
+        return found;
+    }
+
+    private WheelSpec addOrReplace(WheelSpec spec) {
+        Map<String, WheelSpec> entries = wheelsByType.computeIfAbsent(
+                normalizeKey(spec.vehicleType()),
+                k -> new LinkedHashMap<>());
+        entries.put(normalizeKey(spec.name()), spec);
+        return spec;
+    }
+
+    private Map<String, WheelSpec> requireEntries(String vehicleType) {
+        if (vehicleType == null || vehicleType.isBlank()) {
+            throw new IllegalArgumentException(
+                    "El tipo de vehículo no puede ser nulo ni estar vacío.");
+        }
+        Map<String, WheelSpec> entries =
+                wheelsByType.get(normalizeKey(vehicleType));
+        if (entries == null || entries.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "No hay llantas registradas en el sistema para el tipo de "
+                            + "vehículo: " + vehicleType);
+        }
+        return entries;
+    }
+
+    private static String normalizeKey(String value) {
+        return value.strip().toLowerCase(Locale.ROOT);
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Interfaz \texttt{IVehicleVisitor} (Visitante del patrón).}]
+public interface IVehicleVisitor {
+
+    /**
+     * Ejecuta la operación especializada sobre un bus.
+     *
+     * @param bus instancia concreta de {@link Bus}
+     * @return comprobante tipado de la operación
+     */
+    ServiceReceipt visit(Bus bus);
+
+    /**
+     * Ejecuta la operación especializada sobre un automóvil Uber.
+     *
+     * @param uber instancia concreta de {@link Uber}
+     * @return comprobante tipado de la operación
+     */
+    ServiceReceipt visit(Uber uber);
+
+    /**
+     * Ejecuta la operación especializada sobre una motocicleta.
+     *
+     * @param motorcycle instancia concreta de {@link Motorcycle}
+     * @return comprobante tipado de la operación
+     */
+    ServiceReceipt visit(Motorcycle motorcycle);
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Clase \texttt{Vehicle} (Elemento abstracto del patrón).}]
+public abstract class Vehicle {
+
+    private final String licensePlate;
+    private final double tankCapacity;
+    private double currentFuel;
+    private final int totalWheels;
+    private int wornWheels;
+    private final double epsilon;
+    private final WheelSpec wheelSpec;
+
+    /**
+     * Construye un vehículo validando sus invariantes físicas y llanta.
+     *
+     * @param licensePlate placa única del vehículo
+     * @param tankCapacity capacidad máxima del tanque en galones
+     * @param currentFuel  combustible inicial en galones
+     * @param totalWheels  cantidad total de ruedas del vehículo
+     * @param wornWheels   cantidad de ruedas desgastadas
+     * @param epsilon      tolerancia numérica positiva para combustible
+     * @param wheelSpec    especificación de llanta compatible
+     */
+    protected Vehicle(
+            String licensePlate,
+            double tankCapacity,
+            double currentFuel,
+            int totalWheels,
+            int wornWheels,
+            double epsilon,
+            WheelSpec wheelSpec) {
+
+        if (licensePlate == null || licensePlate.isBlank()) {
+            throw new IllegalArgumentException(
+                    "La placa del vehículo no puede ser nula ni vacía.");
+        }
+        if (!Double.isFinite(tankCapacity) || tankCapacity <= 0) {
+            throw new IllegalArgumentException(
+                    "La capacidad del tanque debe ser un número finito mayor "
+                            + "que cero.");
+        }
+        if (!Double.isFinite(currentFuel)
+                || currentFuel < 0
+                || currentFuel > tankCapacity) {
+            throw new IllegalArgumentException(
+                    "El combustible actual debe ser un número finito entre 0 "
+                            + "y " + tankCapacity + " galones.");
+        }
+        if (totalWheels <= 0) {
+            throw new IllegalArgumentException(
+                    "La cantidad total de ruedas debe ser mayor que cero.");
+        }
+        if (wornWheels < 0 || wornWheels > totalWheels) {
+            throw new IllegalArgumentException(
+                    "Las ruedas desgastadas deben estar entre 0 y "
+                            + totalWheels + ".");
+        }
+        if (!Double.isFinite(epsilon) || epsilon <= 0) {
+            throw new IllegalArgumentException(
+                    "La tolerancia numérica epsilon debe ser finita y mayor "
+                            + "que cero.");
+        }
+        if (wheelSpec == null) {
+            throw new IllegalArgumentException(
+                    "La especificación de llanta no puede ser nula.");
+        }
+        String vehicleType = getClass().getSimpleName();
+        if (!wheelSpec.isCompatibleWith(vehicleType)) {
+            throw new IllegalArgumentException(
+                    "La llanta '" + wheelSpec.name()
+                            + "' no es compatible con " + vehicleType + ".");
+        }
+
+        this.licensePlate = licensePlate.strip().toUpperCase(Locale.ROOT);
+        this.tankCapacity = tankCapacity;
+        this.currentFuel = currentFuel;
+        this.totalWheels = totalWheels;
+        this.wornWheels = wornWheels;
+        this.epsilon = epsilon;
+        this.wheelSpec = wheelSpec;
+    }
+
+    /**
+     * Acepta un visitante y redirige la ejecución a su sobrecarga específica.
+     *
+     * @param visitor operación visitante a ejecutar
+     * @return comprobante tipado del resultado
+     */
+    public abstract ServiceReceipt accept(IVehicleVisitor visitor);
+
+    /**
+     * Genera una instantánea inmutable del estado actual del vehículo.
+     *
+     * @return instantánea tipada
+     */
+    public abstract VehicleSnapshot toSnapshot();
+
+    /**
+     * Suministra combustible al tanque validando límites físicos.
+     *
+     * @param gallons cantidad de galones a cargar
+     */
+    public void loadFuel(double gallons) {
+        if (!Double.isFinite(gallons) || gallons <= 0) {
+            throw new IllegalArgumentException(
+                    "La cantidad de galones a suministrar debe ser finita y "
+                            + "mayor que cero.");
+        }
+        if (currentFuel + gallons > tankCapacity + epsilon) {
+            throw new IllegalArgumentException(
+                    "El suministro excede la capacidad disponible del tanque.");
+        }
+        this.currentFuel = Math.min(tankCapacity, this.currentFuel + gallons);
+    }
+
+    /**
+     * Reemplaza la cantidad indicada de ruedas desgastadas.
+     *
+     * @param wheelsToReplace cantidad de ruedas a sustituir
+     */
+    public void replaceWornWheels(int wheelsToReplace) {
+        if (wheelsToReplace <= 0) {
+            throw new IllegalArgumentException(
+                    "La cantidad de ruedas a reemplazar debe ser mayor que "
+                            + "cero.");
+        }
+        if (wheelsToReplace > wornWheels) {
+            throw new IllegalArgumentException(
+                    "No se pueden reemplazar más ruedas de las que están "
+                            + "desgastadas.");
+        }
+        this.wornWheels -= wheelsToReplace;
+    }
+
+    public String getLicensePlate() {
+        return licensePlate;
+    }
+
+    public String getVehicleType() {
         return getClass().getSimpleName();
     }
 
-    @Override
-    public final void setWheelSpec(WheelSpec wheelSpec) {
-        if (wheelSpec == null) {
-            throw new IllegalArgumentException("La especificación de llanta no puede ser nula.");
-        }
-        if (!wheelSpec.isCompatibleWith(getVehicleType())) {
-            throw new IllegalArgumentException(
-                    "La llanta '" + wheelSpec.getName() + "' (" + wheelSpec.getVehicleType()
-                            + ") no es compatible con un vehículo de tipo " + getVehicleType() + ".");
-        }
-        this.wheelSpec = wheelSpec;
+    public double getTankCapacity() {
+        return tankCapacity;
+    }
+
+    public double getCurrentFuel() {
+        return currentFuel;
+    }
+
+    public double getMissingFuel() {
+        double missing = tankCapacity - currentFuel;
+        return missing < epsilon ? 0.0 : missing;
+    }
+
+    public int getTotalWheels() {
+        return totalWheels;
+    }
+
+    public int getWornWheels() {
+        return wornWheels;
+    }
+
+    public WheelSpec getWheelSpec() {
+        return wheelSpec;
+    }
+
+    protected VehicleSnapshot buildSnapshot(
+            boolean specialVariant, int displacementCc) {
+        return new VehicleSnapshot(
+                getVehicleType(),
+                licensePlate,
+                currentFuel,
+                tankCapacity,
+                wornWheels,
+                totalWheels,
+                wheelSpec,
+                specialVariant,
+                displacementCc
+        );
     }
 }
+\end{lstlisting}
 
-public class Bus extends AbstractVehicle {
+\begin{lstlisting}[caption={Clase \texttt{Bus} (Elemento concreto).}]
+public class Bus extends Vehicle {
 
-    public Bus(String licensePlate, double tankCapacity, double currentFuel, int wornWheels, WheelSpec wheelSpec) {
+    private final boolean articulated;
+
+    /**
+     * Construye un bus validando sus invariantes físicas y compatibilidad de
+     * llanta.
+     *
+     * @param licensePlate placa del bus
+     * @param tankCapacity capacidad del tanque en galones
+     * @param currentFuel  combustible actual en galones
+     * @param totalWheels  número total de ruedas del bus
+     * @param wornWheels   ruedas desgastadas
+     * @param articulated  {@code true} si es bus articulado
+     * @param wheelSpec    especificación de llanta compatible
+     * @param epsilon      tolerancia numérica positiva para combustible
+     */
+    public Bus(
+            String licensePlate,
+            double tankCapacity,
+            double currentFuel,
+            int totalWheels,
+            int wornWheels,
+            boolean articulated,
+            WheelSpec wheelSpec,
+            double epsilon) {
+
         super(
                 licensePlate,
                 tankCapacity,
                 currentFuel,
-                AppConfig.getInt("vehicle.bus.wheels"),
+                totalWheels,
                 wornWheels,
-                AppConfig.getString("fuel.bus.specification"),
+                epsilon,
                 wheelSpec
         );
+        this.articulated = articulated;
+    }
+
+    /**
+     * Indica si el bus pertenece a la flota articulada.
+     *
+     * @return {@code true} si es articulado
+     */
+    public boolean isArticulated() {
+        return articulated;
     }
 
     @Override
-    public String accept(IVehicleVisitor visitor) {
+    public ServiceReceipt accept(IVehicleVisitor visitor) {
         if (visitor == null) {
-            throw new IllegalArgumentException("El visitante no puede ser nulo.");
+            throw new IllegalArgumentException(
+                    "El visitante no puede ser nulo.");
         }
         return visitor.visit(this);
     }
+
+    @Override
+    public VehicleSnapshot toSnapshot() {
+        return buildSnapshot(articulated, 0);
+    }
 }
 \end{lstlisting}
 
-\section{Desacoplamiento de Formato y Estructura del Modelo}
-\label{sec:formato_modelo}
+\begin{lstlisting}[caption={Clase \texttt{Uber} (Elemento concreto).}]
+public class Uber extends Vehicle {
 
-En la versión guardada inicialmente, \texttt{AbstractVehicle.formatState()} y los visitantes armaban cadenas multilínea con espacios de alineación y saltos \texttt{\%n}. Ese diseño mezclaba la representación de datos del modelo con el formato visual de la consola. El cambio sustituye \texttt{formatState()} por el método estándar \texttt{toString()}, que concatena los campos usando el delimitador \texttt{format.line.delimiter} leído desde \texttt{AppConfig}. En el paquete \texttt{view}, la nueva clase \texttt{LineBreakFormatter} corta la cadena cruda por ese delimitador e inserta los saltos de línea para pantalla.
+    private final boolean hybrid;
 
-\begin{lstlisting}[caption={Cadena cruda con delimitador en \texttt{AbstractVehicle.toString()} y corte en \texttt{LineBreakFormatter}.}]
-// En AbstractVehicle:
-@Override
-public String toString() {
-    String delimiter = AppConfig.getLineDelimiter();
-    return "Tipo: " + getVehicleType()
-            + delimiter + "Placa: " + licensePlate
-            + delimiter + String.format(Locale.US, "Combustible: %.2f / %.2f gal", currentFuel, tankCapacity)
-            + delimiter + "Ruedas desgastadas: " + wornWheels + " / " + totalWheels
-            + delimiter + "Llanta equipada: " + wheelSpec.getName();
-}
+    /**
+     * Construye un vehículo Uber validando sus invariantes físicas y
+     * compatibilidad de llanta.
+     *
+     * @param licensePlate placa del automóvil
+     * @param tankCapacity capacidad del tanque en galones
+     * @param currentFuel  combustible actual en galones
+     * @param totalWheels  número total de ruedas del automóvil
+     * @param wornWheels   ruedas desgastadas
+     * @param hybrid       {@code true} si cuenta con motorización híbrida
+     * @param wheelSpec    especificación de llanta compatible
+     * @param epsilon      tolerancia numérica positiva para combustible
+     */
+    public Uber(
+            String licensePlate,
+            double tankCapacity,
+            double currentFuel,
+            int totalWheels,
+            int wornWheels,
+            boolean hybrid,
+            WheelSpec wheelSpec,
+            double epsilon) {
 
-// En LineBreakFormatter (paquete view):
-public static String format(String rawText, String lineDelimiter) {
-    if (rawText == null || rawText.isEmpty()) {
-        return "";
+        super(
+                licensePlate,
+                tankCapacity,
+                currentFuel,
+                totalWheels,
+                wornWheels,
+                epsilon,
+                wheelSpec
+        );
+        this.hybrid = hybrid;
     }
-    if (lineDelimiter == null || lineDelimiter.isEmpty()) {
-        return rawText;
-    }
-    String[] segments = rawText.split(Pattern.quote(lineDelimiter));
-    StringBuilder formatted = new StringBuilder();
-    for (int i = 0; i < segments.length; i++) {
-        if (i > 0) {
-            formatted.append(System.lineSeparator());
-        }
-        formatted.append("  ").append(segments[i].trim());
-    }
-    return formatted.toString();
-}
-\end{lstlisting}
 
-\texttt{GasStationVisitor} y \texttt{MechanicWorkshopVisitor} repetían la validación de referencias nulas, el cálculo del cobro y la construcción del texto en los tres métodos \texttt{visit}. La actualización incorpora \texttt{loadFuel}, \texttt{replaceWornWheels}, \texttt{getFuelSpecification} y \texttt{getWheelSpec} en la interfaz \texttt{IVehicle}. Con ese contrato común, cada sobrecarga \texttt{visit(Bus)}, \texttt{visit(Uber)} y \texttt{visit(Motorcycle)} conserva el doble despacho (selección del método según el tipo concreto) y delega el cálculo a \texttt{processRefuel} o \texttt{processWheelSale}. Ambos métodos privados devuelven cadenas crudas separadas por el delimitador configurado.
-
-\begin{lstlisting}[caption={Unificación del suministro y venta de llantas en \texttt{GasStationVisitor} y \texttt{MechanicWorkshopVisitor}.}]
-// En GasStationVisitor:
-@Override
-public String visit(Bus bus) {
-    return processRefuel(bus, dieselPricePerGallon);
-}
-
-private String processRefuel(IVehicle vehicle, double unitPrice) {
-    if (vehicle == null) {
-        throw new IllegalArgumentException("El vehículo a tanquear no puede ser nulo.");
-    }
-    double missing = vehicle.getMissingFuel();
-    if (missing <= 0) {
-        throw new IllegalArgumentException(
-                "El tanque del vehículo " + vehicle.getLicensePlate() + " ya está lleno.");
-    }
-    vehicle.loadFuel(missing);
-    double total = missing * unitPrice;
-    String delimiter = AppConfig.getLineDelimiter();
-
-    return "Servicio: Estación de Servicio"
-            + delimiter + "Vehículo: " + vehicle.getVehicleType() + " (" + vehicle.getLicensePlate() + ")"
-            + delimiter + "Combustible: " + vehicle.getFuelSpecification()
-            + delimiter + String.format(Locale.US, "Galones suministrados: %.2f gal", missing)
-            + delimiter + String.format(Locale.US, "Precio por galón: $%.2f", unitPrice)
-            + delimiter + String.format(Locale.US, "Total facturado: $%.2f", total);
-}
-
-// En MechanicWorkshopVisitor:
-private String processWheelSale(IVehicle vehicle) {
-    if (vehicle == null) {
-        throw new IllegalArgumentException("El vehículo a atender en el taller no puede ser nulo.");
-    }
-    int worn = vehicle.getWornWheels();
-    if (worn <= 0) {
-        throw new IllegalArgumentException(
-                "El vehículo " + vehicle.getLicensePlate() + " no requiere cambio de ruedas.");
-    }
-    WheelSpec wheelSpec = vehicle.getWheelSpec();
-    double unitPrice = wheelSpec.getUnitPrice();
-
-    vehicle.replaceWornWheels(worn);
-    double total = worn * unitPrice;
-    String delimiter = AppConfig.getLineDelimiter();
-
-    return "Servicio: Taller Mecánico"
-            + delimiter + "Vehículo: " + vehicle.getVehicleType() + " (" + vehicle.getLicensePlate() + ")"
-            + delimiter + "Pieza vendida: " + wheelSpec.getName()
-            + delimiter + "Cantidad instalada: " + worn + " unidad(es)"
-            + delimiter + String.format(Locale.US, "Precio unitario: $%.2f", unitPrice)
-            + delimiter + String.format(Locale.US, "Total facturado: $%.2f", total);
-}
-\end{lstlisting}
-
-\texttt{ServiceCenterFleet} guardaba los vehículos en un \texttt{ArrayList} y recorría toda la colección con ciclos \texttt{for} para buscar placas o detectar duplicados. La nueva versión sustituye esa lista por un \texttt{LinkedHashMap} llamado \texttt{vehiclesByPlate}, donde la clave es la placa en mayúsculas. Este mapa conserva el orden de llegada de los vehículos y resuelve \texttt{registerVehicle}, \texttt{findVehicleByPlate} y \texttt{existsVehicle} en una sola consulta por clave. Además, la interfaz \texttt{IServiceCenterFleet} suma los métodos \texttt{existsVehicle} e \texttt{isEmpty} para apoyar las validaciones tempranas del controlador.
-
-\begin{lstlisting}[caption={Indexación por placa con \texttt{LinkedHashMap} en \texttt{ServiceCenterFleet}.}]
-public class ServiceCenterFleet implements IServiceCenterFleet {
-
-    private final Map<String, IVehicle> vehiclesByPlate;
-
-    public ServiceCenterFleet() {
-        this.vehiclesByPlate = new LinkedHashMap<>();
+    /**
+     * Indica si el vehículo posee motorización híbrida.
+     *
+     * @return {@code true} si es híbrido
+     */
+    public boolean isHybrid() {
+        return hybrid;
     }
 
     @Override
-    public void registerVehicle(IVehicle vehicle) {
-        if (vehicle == null) {
-            throw new IllegalArgumentException("No se puede registrar un vehículo nulo.");
+    public ServiceReceipt accept(IVehicleVisitor visitor) {
+        if (visitor == null) {
+            throw new IllegalArgumentException(
+                    "El visitante no puede ser nulo.");
         }
+        return visitor.visit(this);
+    }
+
+    @Override
+    public VehicleSnapshot toSnapshot() {
+        return buildSnapshot(hybrid, 0);
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Clase \texttt{Motorcycle} (Elemento concreto).}]
+public class Motorcycle extends Vehicle {
+
+    private final int engineDisplacementCc;
+
+    /**
+     * Construye una motocicleta validando su cilindraje y compatibilidad de
+     * llanta.
+     *
+     * @param licensePlate         placa de la motocicleta
+     * @param tankCapacity         capacidad del tanque en galones
+     * @param currentFuel          combustible actual en galones
+     * @param totalWheels          número total de ruedas de la motocicleta
+     * @param wornWheels           ruedas desgastadas
+     * @param engineDisplacementCc cilindraje en centímetros cúbicos
+     * @param wheelSpec            especificación de llanta compatible
+     * @param epsilon              tolerancia numérica positiva
+     */
+    public Motorcycle(
+            String licensePlate,
+            double tankCapacity,
+            double currentFuel,
+            int totalWheels,
+            int wornWheels,
+            int engineDisplacementCc,
+            WheelSpec wheelSpec,
+            double epsilon) {
+
+        super(
+                licensePlate,
+                tankCapacity,
+                currentFuel,
+                totalWheels,
+                wornWheels,
+                epsilon,
+                wheelSpec
+        );
+        if (engineDisplacementCc <= 0) {
+            throw new IllegalArgumentException(
+                    "El cilindraje de la motocicleta debe ser mayor que cero "
+                            + "cc.");
+        }
+        this.engineDisplacementCc = engineDisplacementCc;
+    }
+
+    /**
+     * Obtiene el cilindraje del motor en centímetros cúbicos.
+     *
+     * @return cilindraje en cc
+     */
+    public int getEngineDisplacementCc() {
+        return engineDisplacementCc;
+    }
+
+    @Override
+    public ServiceReceipt accept(IVehicleVisitor visitor) {
+        if (visitor == null) {
+            throw new IllegalArgumentException(
+                    "El visitante no puede ser nulo.");
+        }
+        return visitor.visit(this);
+    }
+
+    @Override
+    public VehicleSnapshot toSnapshot() {
+        return buildSnapshot(false, engineDisplacementCc);
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Clase \texttt{GasStationVisitor} (Visitante concreto de combustible).}]
+public class GasStationVisitor implements IVehicleVisitor {
+
+    private final double dieselPrice;
+    private final double euroDieselPrice;
+    private final double regularGasolinePrice;
+    private final double extraGasolinePrice;
+    private final int highDisplacementThresholdCc;
+
+    /**
+     * Construye el visitante de estación de servicio con sus tarifas por
+     * combustible y umbral de cilindraje.
+     *
+     * @param dieselPrice                 precio por galón de diésel B10
+     * @param euroDieselPrice             precio por galón de diésel Euro VI
+     * @param regularGasolinePrice        precio por galón de gasolina corriente
+     * @param extraGasolinePrice          precio por galón de gasolina extra
+     * @param highDisplacementThresholdCc umbral de cilindraje en cc
+     */
+    public GasStationVisitor(
+            double dieselPrice,
+            double euroDieselPrice,
+            double regularGasolinePrice,
+            double extraGasolinePrice,
+            int highDisplacementThresholdCc) {
+
+        requirePositiveFinite(dieselPrice, "precio de diésel B10");
+        requirePositiveFinite(euroDieselPrice, "precio de diésel Euro VI");
+        requirePositiveFinite(
+                regularGasolinePrice, "precio de gasolina corriente");
+        requirePositiveFinite(extraGasolinePrice, "precio de gasolina extra");
+        if (highDisplacementThresholdCc <= 0) {
+            throw new IllegalArgumentException(
+                    "El umbral de cilindraje debe ser mayor que cero.");
+        }
+        this.dieselPrice = dieselPrice;
+        this.euroDieselPrice = euroDieselPrice;
+        this.regularGasolinePrice = regularGasolinePrice;
+        this.extraGasolinePrice = extraGasolinePrice;
+        this.highDisplacementThresholdCc = highDisplacementThresholdCc;
+    }
+
+    @Override
+    public ServiceReceipt visit(Bus bus) {
+        if (bus == null) {
+            throw new IllegalArgumentException(
+                    "El bus a tanquear no puede ser nulo.");
+        }
+        if (bus.isArticulated()) {
+            return refuel(bus, "DIESEL_EURO_VI", euroDieselPrice);
+        }
+        return refuel(bus, "DIESEL_B10", dieselPrice);
+    }
+
+    @Override
+    public ServiceReceipt visit(Uber uber) {
+        if (uber == null) {
+            throw new IllegalArgumentException(
+                    "El vehículo Uber a tanquear no puede ser nulo.");
+        }
+        if (uber.isHybrid()) {
+            return refuel(uber, "EXTRA_GASOLINE", extraGasolinePrice);
+        }
+        return refuel(uber, "REGULAR_GASOLINE", regularGasolinePrice);
+    }
+
+    @Override
+    public ServiceReceipt visit(Motorcycle motorcycle) {
+        if (motorcycle == null) {
+            throw new IllegalArgumentException(
+                    "La motocicleta a tanquear no puede ser nula.");
+        }
+        boolean highDisplacement = motorcycle.getEngineDisplacementCc()
+                >= highDisplacementThresholdCc;
+        if (highDisplacement) {
+            return refuel(motorcycle, "EXTRA_GASOLINE", extraGasolinePrice);
+        }
+        return refuel(motorcycle, "REGULAR_GASOLINE", regularGasolinePrice);
+    }
+
+    private ServiceReceipt refuel(
+            Vehicle vehicle, String fuelCode, double unitPrice) {
+        double missing = vehicle.getMissingFuel();
+        if (missing <= 0) {
+            return ServiceReceipt.skipped(
+                    "GAS_STATION",
+                    "ALREADY_FULL",
+                    vehicle.getVehicleType(),
+                    vehicle.getLicensePlate()
+            );
+        }
+        vehicle.loadFuel(missing);
+        double subtotal = missing * unitPrice;
+        var item = new ServiceReceipt.ReceiptItem(
+                "FUEL", fuelCode, missing, unitPrice, subtotal);
+        return new ServiceReceipt(
+                "GAS_STATION",
+                "SERVICED",
+                vehicle.getVehicleType(),
+                vehicle.getLicensePlate(),
+                List.of(item),
+                subtotal
+        );
+    }
+
+    private static void requirePositiveFinite(double value, String label) {
+        if (!Double.isFinite(value) || value <= 0) {
+            throw new IllegalArgumentException(
+                    "El parámetro '" + label
+                            + "' debe ser finito y mayor que cero.");
+        }
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Clase \texttt{MechanicWorkshopVisitor} (Visitante concreto de taller).}]
+public class MechanicWorkshopVisitor implements IVehicleVisitor {
+
+    private final double busStandardCalibrationFee;
+    private final double busArticulatedCalibrationFee;
+    private final double uberUrbanAlignmentFee;
+    private final double uberHybridAlignmentFee;
+    private final double motorcycleChainAdjustmentFee;
+    private final double motorcycleSportBalanceFee;
+    private final int highDisplacementThresholdCc;
+
+    /**
+     * Construye el visitante del taller mecánico con las tarifas técnicas por
+     * tipo de vehículo.
+     *
+     * @param busStandardCalibrationFee    tarifa de bus estándar
+     * @param busArticulatedCalibrationFee tarifa de bus articulado
+     * @param uberUrbanAlignmentFee        tarifa de Uber convencional
+     * @param uberHybridAlignmentFee       tarifa de Uber híbrido
+     * @param motorcycleChainAdjustmentFee tarifa de motocicleta urbana
+     * @param motorcycleSportBalanceFee    tarifa de motocicleta deportiva
+     * @param highDisplacementThresholdCc  umbral de cilindraje en cc
+     */
+    public MechanicWorkshopVisitor(
+            double busStandardCalibrationFee,
+            double busArticulatedCalibrationFee,
+            double uberUrbanAlignmentFee,
+            double uberHybridAlignmentFee,
+            double motorcycleChainAdjustmentFee,
+            double motorcycleSportBalanceFee,
+            int highDisplacementThresholdCc) {
+
+        requirePositiveFinite(
+                busStandardCalibrationFee,
+                "tarifa de calibración de bus estándar");
+        requirePositiveFinite(
+                busArticulatedCalibrationFee,
+                "tarifa de calibración de bus articulado");
+        requirePositiveFinite(
+                uberUrbanAlignmentFee,
+                "tarifa de alineación de Uber urbano");
+        requirePositiveFinite(
+                uberHybridAlignmentFee,
+                "tarifa de alineación de Uber híbrido");
+        requirePositiveFinite(
+                motorcycleChainAdjustmentFee,
+                "tarifa de ajuste de cadena de motocicleta");
+        requirePositiveFinite(
+                motorcycleSportBalanceFee,
+                "tarifa de balanceo de motocicleta deportiva");
+        if (highDisplacementThresholdCc <= 0) {
+            throw new IllegalArgumentException(
+                    "El umbral de cilindraje debe ser mayor que cero.");
+        }
+        this.busStandardCalibrationFee = busStandardCalibrationFee;
+        this.busArticulatedCalibrationFee = busArticulatedCalibrationFee;
+        this.uberUrbanAlignmentFee = uberUrbanAlignmentFee;
+        this.uberHybridAlignmentFee = uberHybridAlignmentFee;
+        this.motorcycleChainAdjustmentFee = motorcycleChainAdjustmentFee;
+        this.motorcycleSportBalanceFee = motorcycleSportBalanceFee;
+        this.highDisplacementThresholdCc = highDisplacementThresholdCc;
+    }
+
+    @Override
+    public ServiceReceipt visit(Bus bus) {
+        if (bus == null) {
+            throw new IllegalArgumentException(
+                    "El bus a atender en el taller no puede ser nulo.");
+        }
+        if (bus.isArticulated()) {
+            return serviceWheels(
+                    bus,
+                    "BUS_ARTICULATED_CALIBRATION",
+                    busArticulatedCalibrationFee);
+        }
+        return serviceWheels(
+                bus,
+                "BUS_STANDARD_CALIBRATION",
+                busStandardCalibrationFee);
+    }
+
+    @Override
+    public ServiceReceipt visit(Uber uber) {
+        if (uber == null) {
+            throw new IllegalArgumentException(
+                    "El vehículo Uber a atender en el taller no puede ser "
+                            + "nulo.");
+        }
+        if (uber.isHybrid()) {
+            return serviceWheels(
+                    uber, "UBER_HYBRID_ALIGNMENT", uberHybridAlignmentFee);
+        }
+        return serviceWheels(
+                uber, "UBER_URBAN_ALIGNMENT", uberUrbanAlignmentFee);
+    }
+
+    @Override
+    public ServiceReceipt visit(Motorcycle motorcycle) {
+        if (motorcycle == null) {
+            throw new IllegalArgumentException(
+                    "La motocicleta a atender en el taller no puede ser nula.");
+        }
+        boolean highDisplacement = motorcycle.getEngineDisplacementCc()
+                >= highDisplacementThresholdCc;
+        if (highDisplacement) {
+            return serviceWheels(
+                    motorcycle,
+                    "MOTORCYCLE_SPORT_BALANCE",
+                    motorcycleSportBalanceFee);
+        }
+        return serviceWheels(
+                motorcycle,
+                "MOTORCYCLE_CHAIN_ADJUSTMENT",
+                motorcycleChainAdjustmentFee);
+    }
+
+    private ServiceReceipt serviceWheels(
+            Vehicle vehicle, String extraServiceCode, double extraFee) {
+        int wornWheels = vehicle.getWornWheels();
+        if (wornWheels <= 0) {
+            return ServiceReceipt.skipped(
+                    "MECHANIC_WORKSHOP",
+                    "NO_WORN_WHEELS",
+                    vehicle.getVehicleType(),
+                    vehicle.getLicensePlate()
+            );
+        }
+        WheelSpec wheelSpec = vehicle.getWheelSpec();
+        double unitPrice = wheelSpec.unitPrice();
+        double wheelsSubtotal = wornWheels * unitPrice;
+        vehicle.replaceWornWheels(wornWheels);
+
+        var wheelItem = new ServiceReceipt.ReceiptItem(
+                "WHEEL",
+                wheelSpec.name(),
+                wornWheels,
+                unitPrice,
+                wheelsSubtotal);
+        var extraItem = new ServiceReceipt.ReceiptItem(
+                "EXTRA_SERVICE",
+                extraServiceCode,
+                1.0,
+                extraFee,
+                extraFee);
+
+        return new ServiceReceipt(
+                "MECHANIC_WORKSHOP",
+                "SERVICED",
+                vehicle.getVehicleType(),
+                vehicle.getLicensePlate(),
+                List.of(wheelItem, extraItem),
+                wheelsSubtotal + extraFee
+        );
+    }
+
+    private static void requirePositiveFinite(double value, String label) {
+        if (!Double.isFinite(value) || value <= 0) {
+            throw new IllegalArgumentException(
+                    "El parámetro '" + label
+                            + "' debe ser finito y mayor que cero.");
+        }
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Clase \texttt{ServiceCenterFleet} (Estructura concreta de vehículos).}]
+public class ServiceCenterFleet {
+
+    private final WheelRegistry wheelCatalog;
+    private final double epsilon;
+    private final int standardBusWheels;
+    private final int articulatedBusWheels;
+    private final int uberWheels;
+    private final int motorcycleWheels;
+    private final Map<String, Vehicle> vehiclesByPlate;
+
+    /**
+     * Construye la estructura de flota con el catálogo de llantas y los
+     * parámetros físicos de los vehículos.
+     *
+     * @param wheelCatalog         catálogo de llantas disponibles
+     * @param epsilon              tolerancia numérica de combustible
+     * @param standardBusWheels    ruedas de un bus estándar
+     * @param articulatedBusWheels ruedas de un bus articulado
+     * @param uberWheels           ruedas de un automóvil Uber
+     * @param motorcycleWheels     ruedas de una motocicleta
+     */
+    public ServiceCenterFleet(
+            WheelRegistry wheelCatalog,
+            double epsilon,
+            int standardBusWheels,
+            int articulatedBusWheels,
+            int uberWheels,
+            int motorcycleWheels) {
+
+        if (wheelCatalog == null) {
+            throw new IllegalArgumentException(
+                    "El catálogo de llantas de la flota no puede ser nulo.");
+        }
+        if (!Double.isFinite(epsilon) || epsilon <= 0) {
+            throw new IllegalArgumentException(
+                    "La tolerancia epsilon debe ser finita y mayor que cero.");
+        }
+        requirePositiveInt(standardBusWheels, "ruedas de bus estándar");
+        requirePositiveInt(articulatedBusWheels, "ruedas de bus articulado");
+        requirePositiveInt(uberWheels, "ruedas de Uber");
+        requirePositiveInt(motorcycleWheels, "ruedas de motocicleta");
+
+        this.wheelCatalog = wheelCatalog;
+        this.epsilon = epsilon;
+        this.standardBusWheels = standardBusWheels;
+        this.articulatedBusWheels = articulatedBusWheels;
+        this.uberWheels = uberWheels;
+        this.motorcycleWheels = motorcycleWheels;
+        this.vehiclesByPlate = new LinkedHashMap<>();
+    }
+
+    public VehicleSnapshot registerBus(
+            String plate,
+            double tankCapacity,
+            double currentFuel,
+            int wornWheels,
+            String wheelName,
+            boolean articulated) {
+
+        WheelSpec spec =
+                wheelCatalog.findWheelForVehicleType("Bus", wheelName);
+        int totalWheels = articulated
+                ? articulatedBusWheels
+                : standardBusWheels;
+        Bus bus = new Bus(
+                plate, tankCapacity, currentFuel, totalWheels,
+                wornWheels, articulated, spec, epsilon);
+        registerVehicle(bus);
+        return bus.toSnapshot();
+    }
+
+    public VehicleSnapshot registerUber(
+            String plate,
+            double tankCapacity,
+            double currentFuel,
+            int wornWheels,
+            String wheelName,
+            boolean hybrid) {
+
+        WheelSpec spec =
+                wheelCatalog.findWheelForVehicleType("Uber", wheelName);
+        Uber uber = new Uber(
+                plate, tankCapacity, currentFuel, uberWheels,
+                wornWheels, hybrid, spec, epsilon);
+        registerVehicle(uber);
+        return uber.toSnapshot();
+    }
+
+    public VehicleSnapshot registerMotorcycle(
+            String plate,
+            double tankCapacity,
+            double currentFuel,
+            int wornWheels,
+            String wheelName,
+            int engineDisplacementCc) {
+
+        WheelSpec spec =
+                wheelCatalog.findWheelForVehicleType("Motorcycle", wheelName);
+        Motorcycle motorcycle = new Motorcycle(
+                plate,
+                tankCapacity,
+                currentFuel,
+                motorcycleWheels,
+                wornWheels,
+                engineDisplacementCc,
+                spec,
+                epsilon
+        );
+        registerVehicle(motorcycle);
+        return motorcycle.toSnapshot();
+    }
+
+    public VehicleSnapshot findVehicleSnapshot(String licensePlate) {
+        return findVehicleEntity(licensePlate).toSnapshot();
+    }
+
+    public List<VehicleSnapshot> getVehicleSnapshots() {
+        List<VehicleSnapshot> snapshots =
+                new ArrayList<>(vehiclesByPlate.size());
+        for (Vehicle vehicle : vehiclesByPlate.values()) {
+            snapshots.add(vehicle.toSnapshot());
+        }
+        return List.copyOf(snapshots);
+    }
+
+    public boolean existsVehicle(String licensePlate) {
+        if (licensePlate == null || licensePlate.isBlank()) {
+            return false;
+        }
+        String normalized = licensePlate.strip().toUpperCase(Locale.ROOT);
+        return vehiclesByPlate.containsKey(normalized);
+    }
+
+    public boolean isEmpty() {
+        return vehiclesByPlate.isEmpty();
+    }
+
+    public ServiceReceipt applyVisitorToVehicle(
+            String licensePlate, IVehicleVisitor visitor) {
+        if (visitor == null) {
+            throw new IllegalArgumentException(
+                    "El visitante no puede ser nulo.");
+        }
+        return findVehicleEntity(licensePlate).accept(visitor);
+    }
+
+    public List<ServiceReceipt> applyVisitorToAll(IVehicleVisitor visitor) {
+        if (visitor == null) {
+            throw new IllegalArgumentException(
+                    "El visitante no puede ser nulo.");
+        }
+        if (vehiclesByPlate.isEmpty()) {
+            throw new IllegalStateException(
+                    "No hay vehículos registrados en la flota.");
+        }
+        List<ServiceReceipt> receipts = new ArrayList<>(vehiclesByPlate.size());
+        for (Vehicle vehicle : vehiclesByPlate.values()) {
+            receipts.add(vehicle.accept(visitor));
+        }
+        return List.copyOf(receipts);
+    }
+
+    private void registerVehicle(Vehicle vehicle) {
         String plateKey = vehicle.getLicensePlate();
         if (vehiclesByPlate.containsKey(plateKey)) {
-            throw new IllegalArgumentException("Ya existe un vehículo registrado con la placa " + plateKey + ".");
+            throw new IllegalArgumentException(
+                    "Ya existe un vehículo registrado con la placa "
+                            + plateKey + ".");
         }
         vehiclesByPlate.put(plateKey, vehicle);
     }
 
-    @Override
-    public IVehicle findVehicleByPlate(String licensePlate) {
-        if (licensePlate == null || licensePlate.trim().isEmpty()) {
-            throw new IllegalArgumentException("La placa de búsqueda no puede ser nula ni vacía.");
+    private Vehicle findVehicleEntity(String licensePlate) {
+        if (licensePlate == null || licensePlate.isBlank()) {
+            throw new IllegalArgumentException(
+                    "La placa de búsqueda no puede ser nula ni estar vacía.");
         }
-        String normalized = licensePlate.trim().toUpperCase();
-        IVehicle vehicle = vehiclesByPlate.get(normalized);
+        String normalized = licensePlate.strip().toUpperCase(Locale.ROOT);
+        Vehicle vehicle = vehiclesByPlate.get(normalized);
         if (vehicle == null) {
-            throw new IllegalArgumentException("No se encontró un vehículo con la placa " + normalized + ".");
+            throw new IllegalArgumentException(
+                    "No se encontró un vehículo con la placa "
+                            + normalized + ".");
         }
         return vehicle;
     }
 
-    @Override
-    public boolean existsVehicle(String licensePlate) {
-        if (licensePlate == null || licensePlate.trim().isEmpty()) {
-            return false;
+    private static void requirePositiveInt(int value, String label) {
+        if (value <= 0) {
+            throw new IllegalArgumentException(
+                    "El parámetro '" + label + "' debe ser mayor que cero.");
         }
-        return vehiclesByPlate.containsKey(licensePlate.trim().toUpperCase());
     }
-}
-\end{lstlisting}
-
-\section{Validación Temprana en el Controlador y Punto de Entrada}
-\label{sec:fail_fast}
-
-En el código original, \texttt{Main} pedía el tipo de vehículo, la placa, la capacidad del tanque, el combustible actual y las ruedas desgastadas antes de validar el tipo. Si el usuario ingresaba una opción de tipo inexistente o una placa repetida, el programa seguía pidiendo el resto de datos antes de lanzar la excepción. Para corregir ese comportamiento y aplicar fallo temprano (detener el flujo apenas entra un dato inválido), \texttt{Client} expone \texttt{hasRegisteredVehicles}, \texttt{findVehicleByPlate} y \texttt{existsVehicleWithPlate}. \texttt{Client} también centraliza la llamada a \texttt{LineBreakFormatter} dentro del método privado \texttt{formatRaw}.
-
-\begin{lstlisting}[caption={Métodos de consulta temprana y formateo delegado en \texttt{Client}.}]
-public boolean hasRegisteredVehicles() {
-    return !fleet.isEmpty();
-}
-
-public IVehicle findVehicleByPlate(String licensePlate) {
-    return fleet.findVehicleByPlate(licensePlate);
-}
-
-public boolean existsVehicleWithPlate(String licensePlate) {
-    return fleet.existsVehicle(licensePlate);
-}
-
-private String formatRaw(String rawText) {
-    return LineBreakFormatter.format(rawText, AppConfig.getLineDelimiter());
-}
-\end{lstlisting}
-
-\texttt{Main} ahora valida cada dato inmediatamente después de leerlo por consola. Si el usuario elige una opción de atención entre \texttt{2} y \texttt{5} cuando la flota está vacía, \texttt{Main} lanza \texttt{IllegalArgumentException} sin pedir ninguna placa. En \texttt{registerVehicleFailFast}, el método comprueba en orden el tipo de vehículo, la placa duplicada, la capacidad del tanque, el nivel de combustible y las ruedas desgastadas. Al final del registro, \texttt{Main} consulta \texttt{WheelRegistry.getWheelsForVehicleType} para mostrar el menú de llantas disponibles y agrega la opción \texttt{6} para registrar nuevas llantas.
-
-\begin{lstlisting}[caption={Validación inmediata paso a paso y menú de llantas en \texttt{Main}.}]
-private static void registerVehicleFailFast(Client client) {
-    client.showLine("\nTipo de vehículo:");
-    for (int i = 0; i < VEHICLE_TYPES.length; i++) {
-        client.showLine((i + 1) + ". " + VEHICLE_TYPES[i] + " (" + AppConfig.getInt(WHEEL_KEYS[i]) + " ruedas)");
-    }
-    client.show("Seleccione tipo: ");
-    int typeOption = client.nextInt();
-    if (typeOption < 1 || typeOption > VEHICLE_TYPES.length) {
-        throw new IllegalArgumentException("Tipo de vehículo inválido. Seleccione 1, 2 o 3.");
-    }
-
-    String vehicleTypeName = VEHICLE_TYPES[typeOption - 1];
-    int maxWheels = AppConfig.getInt(WHEEL_KEYS[typeOption - 1]);
-
-    client.show("Ingrese la placa: ");
-    String plate = client.nextLine();
-    if (plate == null || plate.trim().isEmpty()) {
-        throw new IllegalArgumentException("La placa del vehículo no puede ser nula ni vacía.");
-    }
-    if (client.existsVehicleWithPlate(plate)) {
-        throw new IllegalArgumentException(
-                "Ya existe un vehículo registrado con la placa " + plate.trim().toUpperCase() + ".");
-    }
-
-    client.show("Ingrese la capacidad del tanque (galones): ");
-    double tankCapacity = client.nextDouble();
-    if (tankCapacity <= 0) {
-        throw new IllegalArgumentException("La capacidad del tanque debe ser mayor que cero.");
-    }
-
-    client.show("Ingrese el combustible actual (galones): ");
-    double currentFuel = client.nextDouble();
-    if (currentFuel < 0 || currentFuel > tankCapacity) {
-        throw new IllegalArgumentException(
-                "El combustible actual debe estar entre 0 y la capacidad del tanque (" + tankCapacity + " gal).");
-    }
-
-    client.show("Ingrese la cantidad de ruedas desgastadas (0 - " + maxWheels + "): ");
-    int wornWheels = client.nextInt();
-    if (wornWheels < 0 || wornWheels > maxWheels) {
-        throw new IllegalArgumentException(
-                "Las ruedas desgastadas para " + vehicleTypeName + " deben estar entre 0 y " + maxWheels + ".");
-    }
-
-    List<WheelSpec> availableWheels = WheelRegistry.getWheelsForVehicleType(vehicleTypeName);
-    client.showLine("\nTipos de llanta registrados en el sistema para " + vehicleTypeName + ":");
-    for (int i = 0; i < availableWheels.size(); i++) {
-        WheelSpec spec = availableWheels.get(i);
-        client.showLine(String.format("%d. %s ($%.2f c/u)", i + 1, spec.getName(), spec.getUnitPrice()));
-    }
-    client.show("Seleccione el tipo de llanta (1 - " + availableWheels.size() + "): ");
-    int wheelChoice = client.nextInt();
-    if (wheelChoice < 1 || wheelChoice > availableWheels.size()) {
-        throw new IllegalArgumentException(
-                "Opción de llanta inválida. Debe estar entre 1 y " + availableWheels.size() + ".");
-    }
-
-    WheelSpec selectedWheel = availableWheels.get(wheelChoice - 1);
-    IVehicle vehicle = instantiateVehicle(typeOption, plate, tankCapacity, currentFuel, wornWheels, selectedWheel);
-    client.registerVehicle(vehicle);
-}
-\end{lstlisting}
-
-\section{Segregación de Pruebas Unitarias}
-\label{sec:segregacion_pruebas}
-
-El proyecto original agrupaba todas las pruebas en la única clase \texttt{VisitorTest}, mezclando validaciones de vehículos, estación de servicio, taller, flota y controlador. La refactorización elimina \texttt{VisitorTest} y divide las pruebas en cinco clases independientes según la responsabilidad de cada componente. \texttt{VehicleModelTest} comprueba las invariantes de \texttt{AbstractVehicle}, la resolución del tipo con \texttt{getClass().getSimpleName()} y la salida cruda de \texttt{toString()}. \texttt{GasStationVisitorTest} y \texttt{MechanicWorkshopVisitorTest} aíslan las pruebas de cada visitante, mientras que \texttt{ServiceCenterFleetTest} y \texttt{ClientControllerTest} evalúan la colección y el controlador.
-
-\begin{lstlisting}[caption={Pruebas segregadas en \texttt{VehicleModelTest} y \texttt{MechanicWorkshopVisitorTest}.}]
-// En VehicleModelTest:
-@Test
-public void testClassicToStringUsesConfiguredLineDelimiterAndGenericWheelSpec() {
-    String delimiter = AppConfig.getLineDelimiter();
-    WheelSpec touringSpec = WheelRegistry.getWheelsForVehicleType("Motorcycle").get(1);
-    IVehicle moto = new Motorcycle("MOT777", 4.0, 1.5, 1, touringSpec);
-
-    String rawToString = moto.toString();
-
-    assertTrue(rawToString.contains(delimiter));
-    assertFalse(rawToString.contains("\n"));
-    assertTrue(rawToString.contains("Tipo: Motorcycle"));
-    assertTrue(rawToString.contains("Placa: MOT777"));
-    assertTrue(rawToString.contains(touringSpec.getName()));
-}
-
-// En MechanicWorkshopVisitorTest:
-@Test
-public void testDynamicRegistrationOfNewWheelTypeFromCode() {
-    WheelSpec customEnduroWheel = WheelRegistry.registerWheel(
-            "Motorcycle",
-            "Rueda Enduro Taco Off-Road (Rin 21)",
-            310000.0
-    );
-    IVehicle enduroMoto = new Motorcycle("END999", 4.0, 2.0, 2, customEnduroWheel);
-
-    String report = enduroMoto.accept(workshop);
-
-    assertEquals(0, enduroMoto.getWornWheels());
-    assertTrue(report.contains("Rueda Enduro Taco Off-Road (Rin 21)"));
-    assertTrue(report.contains("$620000.00"));
 }
 \end{lstlisting}
 

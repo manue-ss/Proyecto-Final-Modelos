@@ -1,0 +1,340 @@
+classDiagram
+    direction TB
+
+    class Main {
+        +main(args: String[]) void$
+    }
+
+    class ConfigLoader {
+        -CONFIG_RESOURCE: String$
+        -WHEELS_RESOURCE: String$
+        -configStreamSupplier: Supplier~InputStream~
+        -wheelsStreamSupplier: Supplier~InputStream~
+        ~loadProperties() Properties
+        ~createFleet(properties: Properties, wheelCatalog: WheelRegistry) ServiceCenterFleet
+        ~createGasStationVisitor(properties: Properties) GasStationVisitor
+        ~createMechanicWorkshopVisitor(properties: Properties) MechanicWorkshopVisitor
+        ~loadWheelSpecs() List~WheelSpec~
+        -parseWheelLine(line: String, lineNumber: int) WheelSpec
+        -readRequired(properties: Properties, key: String) String
+        -readInt(properties: Properties, key: String) int
+        -readDouble(properties: Properties, key: String) double
+    }
+
+    class Client {
+        -fleet: ServiceCenterFleet
+        -wheelCatalog: WheelRegistry
+        -gasStationVisitor: IVehicleVisitor
+        -workshopVisitor: IVehicleVisitor
+        -view: IVisitorView
+        +registerBus(plate: String, tankCapacity: double, currentFuel: double, wornWheels: int, wheelName: String, articulated: boolean) boolean
+        +registerUber(plate: String, tankCapacity: double, currentFuel: double, wornWheels: int, wheelName: String, hybrid: boolean) boolean
+        +registerMotorcycle(plate: String, tankCapacity: double, currentFuel: double, wornWheels: int, wheelName: String, engineDisplacementCc: int) boolean
+        +serviceVehicleAtGasStation(licensePlate: String) boolean
+        +serviceVehicleAtWorkshop(licensePlate: String) boolean
+        +serviceFleetAtGasStation() boolean
+        +serviceFleetAtWorkshop() boolean
+        +displayFleet() boolean
+        +displayWheelOptions(vehicleTypeCode: String) boolean
+        +registerWheelOption(vehicleTypeCode: String, wheelName: String, unitPrice: double) boolean
+        +listWheelNames(vehicleTypeCode: String) List~String~
+        +hasRegisteredVehicles() boolean
+        +existsVehicle(licensePlate: String) boolean
+        -serviceSingleVehicle(licensePlate: String, visitor: IVehicleVisitor) boolean
+        -serviceEntireFleet(visitor: IVehicleVisitor) boolean
+        -execute(action: Runnable) boolean
+    }
+
+    class IVehicleVisitor {
+        <<Interface>>
+        +visit(bus: Bus) ServiceReceipt
+        +visit(uber: Uber) ServiceReceipt
+        +visit(motorcycle: Motorcycle) ServiceReceipt
+    }
+
+    class IVisitorView {
+        <<Interface>>
+        +showVehicleRegistered(snapshot: VehicleSnapshot) void
+        +showVehicleState(snapshot: VehicleSnapshot) void
+        +showFleet(vehicles: List~VehicleSnapshot~) void
+        +showServiceReceipt(receipt: ServiceReceipt) void
+        +showBatchReceipts(receipts: List~ServiceReceipt~) void
+        +showWheelCatalog(vehicleType: String, wheels: List~WheelSpec~) void
+        +showWheelRegistered(wheel: WheelSpec) void
+        +showError(message: String) void
+    }
+
+    class Vehicle {
+        -licensePlate: String
+        -tankCapacity: double
+        -currentFuel: double
+        -totalWheels: int
+        -wornWheels: int
+        -epsilon: double
+        -wheelSpec: WheelSpec
+        +accept(visitor: IVehicleVisitor) ServiceReceipt*
+        +toSnapshot() VehicleSnapshot*
+        +loadFuel(gallons: double) void
+        +replaceWornWheels(wheelsToReplace: int) void
+        +getVehicleType() String
+        +getMissingFuel() double
+        #buildSnapshot(specialVariant: boolean, displacementCc: int) VehicleSnapshot
+    }
+
+    class ServiceCenterFleet {
+        -wheelCatalog: WheelRegistry
+        -epsilon: double
+        -standardBusWheels: int
+        -articulatedBusWheels: int
+        -uberWheels: int
+        -motorcycleWheels: int
+        -vehiclesByPlate: Map~String, Vehicle~
+        +registerBus(plate: String, tankCapacity: double, currentFuel: double, wornWheels: int, wheelName: String, articulated: boolean) VehicleSnapshot
+        +registerUber(plate: String, tankCapacity: double, currentFuel: double, wornWheels: int, wheelName: String, hybrid: boolean) VehicleSnapshot
+        +registerMotorcycle(plate: String, tankCapacity: double, currentFuel: double, wornWheels: int, wheelName: String, engineDisplacementCc: int) VehicleSnapshot
+        +findVehicleSnapshot(licensePlate: String) VehicleSnapshot
+        +getVehicleSnapshots() List~VehicleSnapshot~
+        +existsVehicle(licensePlate: String) boolean
+        +isEmpty() boolean
+        +applyVisitorToVehicle(licensePlate: String, visitor: IVehicleVisitor) ServiceReceipt
+        +applyVisitorToAll(visitor: IVehicleVisitor) List~ServiceReceipt~
+        -registerVehicle(vehicle: Vehicle) void
+        -findVehicleEntity(licensePlate: String) Vehicle
+        -requirePositiveInt(value: int, label: String) void$
+    }
+
+    class WheelRegistry {
+        -wheelsByType: Map~String, Map~String, WheelSpec~~
+        +registerWheel(vehicleType: String, wheelName: String, unitPrice: double) WheelSpec
+        +getWheelsForVehicleType(vehicleType: String) List~WheelSpec~
+        +getDefaultWheelForVehicleType(vehicleType: String) WheelSpec
+        +findWheelForVehicleType(vehicleType: String, wheelName: String) WheelSpec
+        -addOrReplace(spec: WheelSpec) WheelSpec
+        -requireEntries(vehicleType: String) Map~String, WheelSpec~
+        -normalizeKey(value: String) String$
+    }
+
+    class IIn {
+        <<Interface, co.edu.udistrital.io.view>>
+    }
+
+    class IOut {
+        <<Interface, co.edu.udistrital.io.view>>
+    }
+
+    class VisitorConsoleMenu {
+        -client: Client
+        -in: IIn
+        -out: IOut
+        -mainMenuOptions: Map~Integer, MenuOption~
+        -vehicleTypeOptions: Map~Integer, VehicleTypeOption~
+        +start() void
+        -buildMainMenuOptions() Map~Integer, MenuOption~
+        -buildVehicleTypeOptions() Map~Integer, VehicleTypeOption~
+        -printMenu() void
+        -handleRegisterVehicle() void
+        -registerBusWithDetails(plate: String, tankCapacity: double, currentFuel: double, wheelName: String) void
+        -registerUberWithDetails(plate: String, tankCapacity: double, currentFuel: double, wheelName: String) void
+        -registerMotorcycleWithDetails(plate: String, tankCapacity: double, currentFuel: double, wheelName: String) void
+        -handleSingleService(gasStation: boolean) void
+        -handleFleetService(gasStation: boolean) void
+        -handleRegisterWheel() void
+        -selectVehicleType() VehicleTypeOption
+        -selectWheelName(typeCode: String) String
+        -readInt(prompt: String) int
+        -readNonBlankText(prompt: String) String
+        -readIntInRange(prompt: String, min: int, max: int) int
+        -readNonNegativeInt(prompt: String) int
+        -readPositiveInt(prompt: String) int
+        -readPositiveDouble(prompt: String) double
+        -readDoubleInRange(prompt: String, min: double, max: double) double
+        -readYesNo(prompt: String) boolean
+    }
+
+    class MenuOption {
+        <<record>>
+        -label: String
+        -action: BooleanSupplier
+        ~of(label: String, action: Runnable) MenuOption$
+        ~exit(label: String, action: Runnable) MenuOption$
+        -of(label: String, action: Runnable, continueRunning: boolean) MenuOption$
+    }
+
+    class VehicleRegistrar {
+        <<Interface>>
+        +register(plate: String, tankCapacity: double, currentFuel: double, wheelName: String) void
+    }
+
+    class VehicleTypeOption {
+        <<record>>
+        -code: String
+        -label: String
+        -registrar: VehicleRegistrar
+    }
+
+    class VisitorConsoleView {
+        -SEPARATOR: String$
+        -SERVICE_LABELS: Map~String, String~$
+        -STATUS_LABELS: Map~String, String~$
+        -ITEM_CODE_LABELS: Map~String, String~$
+        -out: IOut
+        +showVehicleRegistered(snapshot: VehicleSnapshot) void
+        +showVehicleState(snapshot: VehicleSnapshot) void
+        +showFleet(vehicles: List~VehicleSnapshot~) void
+        +showServiceReceipt(receipt: ServiceReceipt) void
+        +showBatchReceipts(receipts: List~ServiceReceipt~) void
+        +showWheelCatalog(vehicleType: String, wheels: List~WheelSpec~) void
+        +showWheelRegistered(wheel: WheelSpec) void
+        +showError(message: String) void
+        -printSnapshotLines(snapshot: VehicleSnapshot) void
+        -printReceiptLines(receipt: ServiceReceipt) void
+        -printReceiptItem(item: ReceiptItem) void
+        -formatVehicleType(vehicleType: String) String
+        -formatVariantDetail(snapshot: VehicleSnapshot) String
+    }
+
+    class VehicleSnapshot {
+        <<record>>
+        -vehicleType: String
+        -licensePlate: String
+        -currentFuel: double
+        -tankCapacity: double
+        -wornWheels: int
+        -totalWheels: int
+        -wheelSpec: WheelSpec
+        -specialVariant: boolean
+        -displacementCc: int
+    }
+
+    class WheelSpec {
+        <<record>>
+        -vehicleType: String
+        -name: String
+        -unitPrice: double
+        +isCompatibleWith(targetType: String) boolean
+    }
+
+    class ServiceReceipt {
+        <<record>>
+        -serviceCode: String
+        -statusCode: String
+        -vehicleType: String
+        -licensePlate: String
+        -items: List~ReceiptItem~
+        -totalCost: double
+        +skipped(serviceCode: String, statusCode: String, vehicleType: String, licensePlate: String) ServiceReceipt$
+        -requireNonBlank(value: String, label: String) void$
+        -requireNonNegativeFinite(value: double, label: String) void$
+    }
+
+    class ReceiptItem {
+        <<record>>
+        -itemType: String
+        -itemCode: String
+        -quantity: double
+        -unitPrice: double
+        -subtotal: double
+    }
+
+    class Bus {
+        -articulated: boolean
+        +accept(visitor: IVehicleVisitor) ServiceReceipt
+        +toSnapshot() VehicleSnapshot
+    }
+
+    class Uber {
+        -hybrid: boolean
+        +accept(visitor: IVehicleVisitor) ServiceReceipt
+        +toSnapshot() VehicleSnapshot
+    }
+
+    class Motorcycle {
+        -engineDisplacementCc: int
+        +accept(visitor: IVehicleVisitor) ServiceReceipt
+        +toSnapshot() VehicleSnapshot
+    }
+
+    class GasStationVisitor {
+        -dieselPrice: double
+        -euroDieselPrice: double
+        -regularGasolinePrice: double
+        -extraGasolinePrice: double
+        -highDisplacementThresholdCc: int
+        +visit(bus: Bus) ServiceReceipt
+        +visit(uber: Uber) ServiceReceipt
+        +visit(motorcycle: Motorcycle) ServiceReceipt
+        -refuel(vehicle: Vehicle, fuelCode: String, unitPrice: double) ServiceReceipt
+        -requirePositiveFinite(value: double, label: String) void$
+    }
+
+    class MechanicWorkshopVisitor {
+        -busStandardCalibrationFee: double
+        -busArticulatedCalibrationFee: double
+        -uberUrbanAlignmentFee: double
+        -uberHybridAlignmentFee: double
+        -motorcycleChainAdjustmentFee: double
+        -motorcycleSportBalanceFee: double
+        -highDisplacementThresholdCc: int
+        +visit(bus: Bus) ServiceReceipt
+        +visit(uber: Uber) ServiceReceipt
+        +visit(motorcycle: Motorcycle) ServiceReceipt
+        -serviceWheels(vehicle: Vehicle, extraServiceCode: String, extraFee: double) ServiceReceipt
+        -requirePositiveFinite(value: double, label: String) void$
+    }
+
+    Main ..> ConfigLoader
+    Main ..> WheelRegistry
+    Main ..> ServiceCenterFleet
+    Main ..> GasStationVisitor
+    Main ..> MechanicWorkshopVisitor
+    Main ..> VisitorConsoleView
+    Main ..> Client
+    Main ..> VisitorConsoleMenu
+
+    ConfigLoader ..> WheelRegistry
+    ConfigLoader ..> ServiceCenterFleet
+    ConfigLoader ..> GasStationVisitor
+    ConfigLoader ..> MechanicWorkshopVisitor
+    ConfigLoader ..> WheelSpec
+
+    Client o-- ServiceCenterFleet
+    Client o-- WheelRegistry
+    Client o-- IVehicleVisitor
+    Client o-- IVisitorView
+
+    VisitorConsoleMenu --> Client
+    VisitorConsoleMenu --> IIn
+    VisitorConsoleMenu --> IOut
+    VisitorConsoleMenu "1" *-- "*" MenuOption
+    VisitorConsoleMenu "1" *-- "*" VehicleTypeOption
+    VehicleTypeOption --> VehicleRegistrar
+
+    IVisitorView <|.. VisitorConsoleView
+    VisitorConsoleView --> IOut
+
+    IVehicleVisitor <|.. GasStationVisitor
+    IVehicleVisitor <|.. MechanicWorkshopVisitor
+    GasStationVisitor ..> Bus
+    GasStationVisitor ..> Uber
+    GasStationVisitor ..> Motorcycle
+    GasStationVisitor ..> ServiceReceipt
+    MechanicWorkshopVisitor ..> Bus
+    MechanicWorkshopVisitor ..> Uber
+    MechanicWorkshopVisitor ..> Motorcycle
+    MechanicWorkshopVisitor ..> ServiceReceipt
+
+    ServiceCenterFleet o-- WheelRegistry
+    ServiceCenterFleet "1" *-- "*" Vehicle
+    ServiceCenterFleet ..> IVehicleVisitor
+
+    WheelRegistry "1" *-- "*" WheelSpec
+
+    Vehicle --> WheelSpec
+    Vehicle ..> IVehicleVisitor
+    Vehicle ..> VehicleSnapshot
+    Vehicle <|-- Bus
+    Vehicle <|-- Uber
+    Vehicle <|-- Motorcycle
+
+    VehicleSnapshot --> WheelSpec
+    ServiceReceipt "1" *-- "*" ReceiptItem
