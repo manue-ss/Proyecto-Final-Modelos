@@ -1,0 +1,133 @@
+\section{Patrón Creacional: Abstract Factory}
+\label{sec:patron_abstractfactory}
+
+\subsection{Situación problema}
+Una red de transporte multimodal opera estaciones con dos tecnologías de acceso incompatibles entre sí. Las estaciones NFC utilizan torniquetes RFID, pantallas LED de andén y terminales físicas de recarga para tarjetas inteligentes. Las estaciones QR emplean lectores ópticos, pantallas digitales de validación y terminales de recarga por código móvil. Cuando un operador instala un dispositivo NFC junto a equipos QR en una misma estación, los lectores rechazan credenciales válidas y bloquean el paso. La operación diaria exige que cada estación agrupe únicamente dispositivos de una misma familia tecnológica, manteniendo separadas sus tarifas y validaciones.
+
+\subsection{Pregunta problema}
+¿Cómo construye el sistema conjuntos completos de torniquetes, pantallas y terminales de recarga compatibles sin acoplar la operación a tecnologías concretas?
+
+\subsection{Solución mediante el patrón Abstract Factory}
+El patrón Abstract Factory define una interfaz creadora común que declara métodos para fabricar cada dispositivo de la estación. Cada familia tecnológica implementa esa fábrica común y produce únicamente sus propios torniquetes, pantallas y terminales de recarga. El orquestador de la estación recibe una fábrica abstracta en tiempo de ejecución y opera los dispositivos mediante sus contratos generales. Este diseño impide mezclar hardware NFC con hardware QR dentro de una misma instancia de estación. Además, el sistema acepta nuevas tecnologías agregando una fábrica concreta y sus productos sin modificar el código del orquestador.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{AbstractFactory/docs/diagrama-clases.png}
+  \caption{Diagrama de clases del patrón Abstract Factory}
+  \label{fig:diagrama_abstractfactory}
+\end{figure}
+El diagrama muestra a \texttt{Client} acoplado únicamente a las interfaces de \texttt{MechanismFactory} y de los tres productos. Las fábricas concretas implementan la fábrica abstracta e instancian sus familias compatibles desde \texttt{model.base}.
+
+\subsection{Rol de las clases en el código y el diagrama}
+El diseño aplica el principio de inversión de dependencias en \texttt{Client}, porque depende de \texttt{MechanismFactory}, \texttt{ITourniquet}, \texttt{IDisplay}, \texttt{ITopUpMachine} e \texttt{IOut}. También cumple el principio abierto/cerrado en \texttt{NfcStationFactory} y \texttt{QrStationFactory}, ya que nuevas tecnologías amplían \texttt{MechanismFactory} sin alterar a \texttt{Client}. La clase \texttt{TransitAccount} aplica responsabilidad única al validar saldos y credenciales.
+
+\begin{itemize}
+  \item \textbf{Punto de entrada (AppLauncher)}: Inicia la aplicación JavaFX desde el classpath estándar delegando el arranque a \texttt{StationSelectorApp}.
+  \item \textbf{Punto de entrada (StationSelectorApp)}: Carga los archivos FXML, inyecta dependencias en los controladores y abre las ventanas de la estación seleccionada.
+  \item \textbf{Cliente (Client)}: Orquesta recargas, consultas de saldo y validaciones de ingreso usando únicamente las interfaces abstractas del modelo y salida.
+  \item \textbf{Fábrica abstracta (MechanismFactory)}: Declara los métodos de creación para obtener torniquetes, pantallas y máquinas de recarga compatibles.
+  \item \textbf{Producto abstracto (ITourniquet)}: Define las operaciones de validación de acceso, bloqueo, desbloqueo y consulta de estado del torniquete.
+  \item \textbf{Producto abstracto (IDisplay)}: Declara los métodos para desplegar mensajes generales y resultados de validación en pantalla.
+  \item \textbf{Producto abstracto (ITopUpMachine)}: Define los métodos para acreditar saldo, consultar fondos disponibles y emitir comprobantes enmascarados.
+  \item \textbf{Clase base (AbstractTourniquet)}: Centraliza el cobro de tarifas, la validación de cuentas y el estado de bloqueo compartido por los torniquetes.
+  \item \textbf{Clase base (AbstractDisplay)}: Centraliza el formato de mensajes en espera y los resultados de acceso para las pantallas.
+  \item \textbf{Clase base (AbstractTopUpMachine)}: Centraliza la recarga, la consulta de saldo y el enmascaramiento de credenciales en los comprobantes.
+  \item \textbf{Entidad de dominio (StationConfig)}: Carga y valida las tarifas globales, NFC y QR desde \texttt{config.properties} en un registro inmutable.
+  \item \textbf{Entidad de dominio (TransitAccount)}: Protege los invariantes de saldo finito positivo, descuenta tarifas y enmascara el identificador de credencial.
+  \item \textbf{Repositorio de dominio (TransitAccountRepository)}: Almacena y recupera cuentas de tránsito de forma concurrente mediante \texttt{ConcurrentHashMap}.
+  \item \textbf{Fábrica concreta (NfcStationFactory)}: Crea la familia completa de dispositivos compatibles para estaciones con tecnología NFC.
+  \item \textbf{Producto concreto (NfcTourniquet)}: Implementa el torniquete RFID/NFC configurado con la tarifa NFC desde \texttt{StationConfig}.
+  \item \textbf{Producto concreto (NfcDisplay)}: Implementa la pantalla LED de andén con mensajes iniciales específicos para tarjetas NFC.
+  \item \textbf{Producto concreto (NfcTopUpMachine)}: Implementa la terminal física de recarga para tarjetas inteligentes NFC.
+  \item \textbf{Fábrica concreta (QrStationFactory)}: Crea la familia completa de dispositivos compatibles para estaciones con tecnología QR.
+  \item \textbf{Producto concreto (QrTourniquet)}: Implementa el torniquete con lector óptico configurado con la tarifa QR desde \texttt{StationConfig}.
+  \item \textbf{Producto concreto (QrDisplay)}: Implementa la pantalla digital con mensajes iniciales específicos para pases móviles QR.
+  \item \textbf{Producto concreto (QrTopUpMachine)}: Implementa la terminal de recarga por código para credenciales móviles QR.
+  \item \textbf{Adaptador de vista (JavaFxOut)}: Conecta el contrato \texttt{IOut} con el controlador JavaFX ejecutando actualizaciones en el hilo gráfico.
+  \item \textbf{Controlador de vista (StationSelectorController)}: Captura la selección de estación NFC o QR y dispara la apertura de sus vistas.
+  \item \textbf{Controlador de vista (MessageScreenController)}: Muestra un evento único en la pantalla de andén durante diez segundos antes de volver al estado base.
+  \item \textbf{Controlador de vista (TopUpMachineController)}: Lee credencial y monto desde JavaFX para invocar recargas y consultas sobre \texttt{Client}.
+  \item \textbf{Controlador de vista (TourniquetController)}: Solicita la credencial, actualiza el bombillo verde o rojo y programa el cierre automático en cinco segundos.
+\end{itemize}
+
+\subsection{Clases principales y ejecución general}
+\texttt{AppLauncher} arranca la interfaz JavaFX invocando a \texttt{StationSelectorApp}. Cuando el usuario elige NFC o QR, \texttt{StationSelectorApp} instancia \texttt{NfcStationFactory} o \texttt{QrStationFactory} y construye un \texttt{Client}. \texttt{Client} recibe la fábrica abstracta y la salida \texttt{JavaFxOut} por constructor sin conocer clases concretas. Luego, \texttt{Client} crea \texttt{ITourniquet}, \texttt{IDisplay} e \texttt{ITopUpMachine} para atender recargas y validaciones de paso. Los controladores visuales delegan todas las reglas de negocio en \texttt{Client} mientras desconocen qué fábrica opera debajo.
+
+\lstinputlisting[caption={Clase \texttt{AppLauncher} (Punto de entrada)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/AppLauncher.java}
+
+\lstinputlisting[caption={Clase \texttt{StationSelectorApp} (Punto de entrada JavaFX)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/StationSelectorApp.java}
+
+\lstinputlisting[caption={Clase \texttt{Client} (Cliente)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/controller/Client.java}
+
+\subsection{Salida del programa}
+La aplicación inicia la interfaz gráfica JavaFX para seleccionar una estación, recargar una credencial y validar el paso por el torniquete. El bloque siguiente muestra el resultado esperado en la pantalla de andén al recargar y validar una tarjeta NFC.
+
+\begin{lstlisting}[language={}, ndkeywords={}, numbers=none, caption={Salida esperada de la interfaz gráfica del patrón Abstract Factory}]
+[Estado inicial - Pantalla de anden (ESTACION NFC)]
+BIENVENIDO
+Acerque su tarjeta inteligente NFC al lector
+
+[Evento 1 - Recarga exitosa ($5000.0 para NFC-1001)]
+RECARGA EXITOSA
+Recibo NFC ****1001 - Recarga: $5000.0 - Nuevo saldo: $5000.0
+
+[Evento 2 - Validacion de ingreso en torniquete (tarifa NFC $2950.0)]
+PASE ADELANTE
+Tarifa cobrada: $2950.0. Saldo restante: $2050.0
+(Bombillo del torniquete en verde; cierre automatico tras 5 segundos)
+
+[Evento 3 - Segundo intento de ingreso con saldo insuficiente]
+ACCESO DENEGADO
+Saldo insuficiente ($2050.0). Tarifa: $2950.0.
+(Bombillo del torniquete en rojo; pantalla vuelve a BIENVENIDO tras 10 segundos)
+\end{lstlisting}
+
+\subsection{Código del modelo}
+Las interfaces, clases base, entidades de dominio, fábricas concretas y adaptadores gráficos implementan la familia de dispositivos y su presentación.
+
+\lstinputlisting[caption={Interfaz \texttt{MechanismFactory} (Fábrica abstracta)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/MechanismFactory.java}
+
+\lstinputlisting[caption={Interfaz \texttt{ITourniquet} (Producto abstracto)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/ITourniquet.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IDisplay} (Producto abstracto)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/IDisplay.java}
+
+\lstinputlisting[caption={Interfaz \texttt{ITopUpMachine} (Producto abstracto)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/ITopUpMachine.java}
+
+\lstinputlisting[caption={Clase \texttt{AbstractTourniquet} (Clase base)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/base/AbstractTourniquet.java}
+
+\lstinputlisting[caption={Clase \texttt{AbstractDisplay} (Clase base)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/base/AbstractDisplay.java}
+
+\lstinputlisting[caption={Clase \texttt{AbstractTopUpMachine} (Clase base)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/base/AbstractTopUpMachine.java}
+
+\lstinputlisting[caption={Registro \texttt{StationConfig} (Entidad de dominio)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/domain/StationConfig.java}
+
+\lstinputlisting[caption={Clase \texttt{TransitAccount} (Entidad de dominio)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/domain/TransitAccount.java}
+
+\lstinputlisting[caption={Clase \texttt{TransitAccountRepository} (Repositorio de dominio)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/domain/TransitAccountRepository.java}
+
+\lstinputlisting[caption={Clase \texttt{NfcStationFactory} (Fábrica concreta)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/nfc/NfcStationFactory.java}
+
+\lstinputlisting[caption={Clase \texttt{NfcTourniquet} (Producto concreto)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/nfc/NfcTourniquet.java}
+
+\lstinputlisting[caption={Clase \texttt{NfcDisplay} (Producto concreto)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/nfc/NfcDisplay.java}
+
+\lstinputlisting[caption={Clase \texttt{NfcTopUpMachine} (Producto concreto)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/nfc/NfcTopUpMachine.java}
+
+\lstinputlisting[caption={Clase \texttt{QrStationFactory} (Fábrica concreta)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/qr/QrStationFactory.java}
+
+\lstinputlisting[caption={Clase \texttt{QrTourniquet} (Producto concreto)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/qr/QrTourniquet.java}
+
+\lstinputlisting[caption={Clase \texttt{QrDisplay} (Producto concreto)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/qr/QrDisplay.java}
+
+\lstinputlisting[caption={Clase \texttt{QrTopUpMachine} (Producto concreto)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/model/qr/QrTopUpMachine.java}
+
+\lstinputlisting[caption={Clase \texttt{JavaFxOut} (Adaptador de vista)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/view/JavaFxOut.java}
+
+\lstinputlisting[caption={Clase \texttt{StationSelectorController} (Controlador de vista)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/view/StationSelectorController.java}
+
+\lstinputlisting[caption={Clase \texttt{MessageScreenController} (Controlador de vista)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/view/MessageScreenController.java}
+
+\lstinputlisting[caption={Clase \texttt{TopUpMachineController} (Controlador de vista)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/view/TopUpMachineController.java}
+
+\lstinputlisting[caption={Clase \texttt{TourniquetController} (Controlador de vista)}]{AbstractFactory/src/main/java/co/edu/udistrital/abstractfactory/view/TourniquetController.java}
