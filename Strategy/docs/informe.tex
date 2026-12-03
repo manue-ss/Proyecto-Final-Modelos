@@ -1,0 +1,293 @@
+\section{Patrón de Comportamiento: Strategy}
+\label{sec:patron_strategy}
+
+\subsection{Situación problema}
+En un sistema de transporte urbano, el cálculo de la tarifa de un viaje puede variar según la franja horaria, el tipo de servicio o los convenios vigentes: cobro por distancia recorrida, cobro por zonas atravesadas o tarifa plana promocional. Implementar todas estas fórmulas dentro de la caja de cobro mediante condicionales rígidos obliga a modificar la clase central cada vez que surge una nueva política tarifaria y dificulta alternar reglas en tiempo de ejecución.
+
+\subsection{Pregunta problema}
+¿Cómo puede el sistema calcular y comparar tarifas urbanas bajo distintas reglas de cobro e intercambiarlas en tiempo de ejecución sin modificar el contexto ni llenar la caja de cobro de condicionales?
+
+\subsection{Solución mediante el patrón Strategy}
+El patrón Strategy resuelve este escenario encapsulando cada algoritmo de liquidación en una implementación de \texttt{FareStrategy} (\texttt{DistanceFareStrategy}, \texttt{ZoneFareStrategy} y \texttt{FlatFareStrategy}), mientras el contexto \texttt{FareCalculator} delega el cálculo a la estrategia activa mediante \texttt{computeFare} o \texttt{calculateRawSummary} y permite cambiarla en caliente con \texttt{setStrategy}. El módulo utiliza el delimitador \texttt{"|"} y delega la entrada/salida y el formateo de consola a \texttt{CommonIO} y \texttt{LineBreakFormatter}.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Strategy/docs/Strategy_p.drawio.png}
+  \caption{Diagrama de clases del patrón Strategy}
+  \label{fig:diagrama_strategy}
+\end{figure}
+El diagrama presenta la estructura del módulo \texttt{co.edu.udistrital.strategy}, mostrando el contexto \texttt{FareCalculator}, la interfaz \texttt{FareStrategy}, las estrategias concretas de tarifa, la vista cliente \texttt{ClientStrategy} y el punto de entrada \texttt{Main}.
+
+\subsection{Rol de las clases en el código y el diagrama}
+La arquitectura desacopla los algoritmos de cálculo tarifario respecto al contexto y a la interfaz de consola, permitiendo alternar o comparar reglas en caliente mientras \texttt{CommonIO} (\texttt{IIn}, \texttt{IOut}, \texttt{IOFactory}) y \texttt{LineBreakFormatter} gestionan la interacción y presentación.
+
+\begin{itemize}
+  \item \textbf{Interfaz de estrategia (FareStrategy)}: Define \texttt{FIELD\_DELIMITER = "|"}, el cálculo de tarifa (\texttt{calculateFare}) y el nombre descriptivo de la estrategia (\texttt{getStrategyName}).
+  \item \textbf{Estrategias concretas (DistanceFareStrategy, ZoneFareStrategy y FlatFareStrategy)}: Implementan respectivamente la liquidación por tarifa base más kilómetro recorrido, por número de zonas atravesadas y por monto fijo promocional.
+  \item \textbf{Contexto (FareCalculator)}: Mantiene una referencia a \texttt{FareStrategy}, permite intercambiarla en tiempo de ejecución mediante \texttt{setStrategy} y genera liquidaciones numéricas o resumidas delimitadas por \texttt{"|"}.
+  \item \textbf{Cliente (ClientStrategy)}: Proporciona el menú interactivo por consola usando \texttt{CommonIO} para calcular tarifas, alternar estrategias, comparar las tres reglas y formatear salidas con \texttt{LineBreakFormatter}.
+  \item \textbf{Punto de entrada (Main)}: Instancia \texttt{ClientStrategy} y ejecuta el programa.
+\end{itemize}
+
+\subsection{Código de las clases}
+\begin{lstlisting}[caption={Interfaz \texttt{FareStrategy} y estrategias concretas}]
+package co.edu.udistrital.strategy;
+
+import java.util.Locale;
+
+public interface FareStrategy {
+
+    String FIELD_DELIMITER = "|";
+
+    double calculateFare(double distanceKm, int zones);
+
+    String getStrategyName();
+}
+
+class DistanceFareStrategy implements FareStrategy {
+
+    private final double baseFare;
+    private final double ratePerKm;
+
+    public DistanceFareStrategy() {
+        this(1800.0, 250.0);
+    }
+
+    public DistanceFareStrategy(double baseFare, double ratePerKm) {
+        if (baseFare < 0 || ratePerKm < 0) {
+            throw new IllegalArgumentException("La tarifa base y el valor por km no pueden ser negativos.");
+        }
+        this.baseFare = baseFare;
+        this.ratePerKm = ratePerKm;
+    }
+
+    @Override
+    public double calculateFare(double distanceKm, int zones) {
+        if (distanceKm < 0) {
+            throw new IllegalArgumentException("La distancia no puede ser menor que cero.");
+        }
+        if (zones < 0) {
+            throw new IllegalArgumentException("El numero de zonas no puede ser negativo.");
+        }
+        return baseFare + (distanceKm * ratePerKm);
+    }
+
+    @Override
+    public String getStrategyName() {
+        return "TARIFA_POR_DISTANCIA (base $" + String.format(Locale.ROOT, "%.0f", baseFare)
+                + " + $" + String.format(Locale.ROOT, "%.0f", ratePerKm) + "/km)";
+    }
+}
+
+class ZoneFareStrategy implements FareStrategy {
+
+    private final double ratePerZone;
+
+    public ZoneFareStrategy() {
+        this(1500.0);
+    }
+
+    public ZoneFareStrategy(double ratePerZone) {
+        if (ratePerZone < 0) {
+            throw new IllegalArgumentException("El valor por zona no puede ser negativo.");
+        }
+        this.ratePerZone = ratePerZone;
+    }
+
+    @Override
+    public double calculateFare(double distanceKm, int zones) {
+        if (distanceKm < 0) {
+            throw new IllegalArgumentException("La distancia no puede ser menor que cero.");
+        }
+        if (zones < 0) {
+            throw new IllegalArgumentException("El numero de zonas no puede ser negativo.");
+        }
+        int effectiveZones = (zones == 0 && distanceKm > 0) ? 1 : zones;
+        return effectiveZones * ratePerZone;
+    }
+
+    @Override
+    public String getStrategyName() {
+        return "TARIFA_POR_ZONAS ($" + String.format(Locale.ROOT, "%.0f", ratePerZone) + "/zona)";
+    }
+}
+
+class FlatFareStrategy implements FareStrategy {
+
+    private final double flatFare;
+
+    public FlatFareStrategy() {
+        this(2200.0);
+    }
+
+    public FlatFareStrategy(double flatFare) {
+        if (flatFare < 0) {
+            throw new IllegalArgumentException("La tarifa plana no puede ser negativa.");
+        }
+        this.flatFare = flatFare;
+    }
+
+    @Override
+    public double calculateFare(double distanceKm, int zones) {
+        if (distanceKm < 0) {
+            throw new IllegalArgumentException("La distancia no puede ser menor que cero.");
+        }
+        if (zones < 0) {
+            throw new IllegalArgumentException("El numero de zonas no puede ser negativo.");
+        }
+        if (distanceKm == 0 && zones == 0) {
+            return 0.0;
+        }
+        return flatFare;
+    }
+
+    @Override
+    public String getStrategyName() {
+        return "TARIFA_PLANA_PROMOCIONAL ($" + String.format(Locale.ROOT, "%.0f", flatFare) + ")";
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Contexto \texttt{FareCalculator}, cliente \texttt{ClientStrategy} y \texttt{Main}}]
+package co.edu.udistrital.strategy;
+
+import co.edu.udistrital.io.view.IIn;
+import co.edu.udistrital.io.view.IOFactory;
+import co.edu.udistrital.io.view.IOut;
+import co.edu.udistrital.io.view.LineBreakFormatter;
+import java.util.Locale;
+
+public class FareCalculator {
+
+    private FareStrategy strategy;
+
+    public FareCalculator() {
+        this(new DistanceFareStrategy());
+    }
+
+    public FareCalculator(FareStrategy strategy) {
+        setStrategy(strategy);
+    }
+
+    public void setStrategy(FareStrategy strategy) {
+        if (strategy == null) {
+            throw new IllegalArgumentException("La estrategia de tarifa no puede ser nula.");
+        }
+        this.strategy = strategy;
+    }
+
+    public FareStrategy getStrategy() {
+        return strategy;
+    }
+
+    public double computeFare(double distanceKm, int zones) {
+        return strategy.calculateFare(distanceKm, zones);
+    }
+
+    public String calculateRawSummary(double distanceKm, int zones) {
+        double amount = computeFare(distanceKm, zones);
+        return "Estrategia: " + strategy.getStrategyName()
+                + FareStrategy.FIELD_DELIMITER + "Distancia: " + String.format(Locale.ROOT, "%.2f", distanceKm) + " km"
+                + FareStrategy.FIELD_DELIMITER + "Zonas: " + zones
+                + FareStrategy.FIELD_DELIMITER + "Tarifa Total: $" + String.format(Locale.ROOT, "%.0f", amount);
+    }
+}
+
+class ClientStrategy {
+
+    private final IIn input;
+    private final IOut output;
+    private final FareCalculator calculator;
+
+    public ClientStrategy() {
+        this(new IOFactory(), new FareCalculator(new DistanceFareStrategy()));
+    }
+
+    public ClientStrategy(IOFactory ioFactory, FareCalculator calculator) {
+        if (ioFactory == null || calculator == null) {
+            throw new IllegalArgumentException("Las dependencias de ClientStrategy no pueden ser nulas.");
+        }
+        this.input = ioFactory.consoleIn();
+        this.output = ioFactory.consoleOut();
+        this.calculator = calculator;
+    }
+
+    public FareCalculator getCalculator() {
+        return calculator;
+    }
+
+    public void run() {
+        output.showLine("=== Calculo Intercambiable de Tarifa Urbana (Patron Strategy) ===");
+        boolean running = true;
+        while (running) {
+            output.showLine("Estrategia activa: " + calculator.getStrategy().getStrategyName());
+            output.showLine("1. Calcular tarifa | 2. Cambiar estrategia | 3. Comparar 3 estrategias | 4. Salir");
+            output.show("Seleccione opcion: ");
+            String option = input.nextLine().trim();
+
+            try {
+                if ("1".equals(option)) {
+                    output.show("Ingrese distancia en km: ");
+                    double distanceKm = input.nextDouble();
+                    output.show("Ingrese numero de zonas: ");
+                    int zones = input.nextInt();
+                    String raw = calculator.calculateRawSummary(distanceKm, zones);
+                    output.showLine("=== LIQUIDACION DE VIAJE ===");
+                    output.showLine(LineBreakFormatter.format(raw, FareStrategy.FIELD_DELIMITER));
+                } else if ("2".equals(option)) {
+                    output.showLine("1. Distancia | 2. Zonas | 3. Tarifa Plana Promocional");
+                    output.show("Seleccione estrategia: ");
+                    String sOpt = input.nextLine().trim();
+                    FareStrategy chosen = switch (sOpt) {
+                        case "1" -> new DistanceFareStrategy();
+                        case "2" -> new ZoneFareStrategy();
+                        case "3" -> new FlatFareStrategy();
+                        default -> throw new IllegalArgumentException("Estrategia no valida: " + sOpt);
+                    };
+                    calculator.setStrategy(chosen);
+                    output.showLine("Estrategia actualizada a: " + chosen.getStrategyName());
+                } else if ("3".equals(option)) {
+                    output.show("Ingrese distancia en km: ");
+                    double distanceKm = input.nextDouble();
+                    output.show("Ingrese numero de zonas: ");
+                    int zones = input.nextInt();
+
+                    FareStrategy previous = calculator.getStrategy();
+                    calculator.setStrategy(new DistanceFareStrategy());
+                    output.showLine(LineBreakFormatter.format(calculator.calculateRawSummary(distanceKm, zones), FareStrategy.FIELD_DELIMITER));
+
+                    calculator.setStrategy(new ZoneFareStrategy());
+                    output.showLine(LineBreakFormatter.format(calculator.calculateRawSummary(distanceKm, zones), FareStrategy.FIELD_DELIMITER));
+
+                    calculator.setStrategy(new FlatFareStrategy());
+                    output.showLine(LineBreakFormatter.format(calculator.calculateRawSummary(distanceKm, zones), FareStrategy.FIELD_DELIMITER));
+
+                    calculator.setStrategy(previous);
+                } else if ("4".equals(option)) {
+                    running = false;
+                } else {
+                    output.showError("Opcion no valida: " + option);
+                }
+            } catch (IllegalArgumentException ex) {
+                output.showError(ex.getMessage());
+            }
+        }
+    }
+}
+
+class Main {
+
+    public static void main(String[] args) {
+        new ClientStrategy().run();
+    }
+}
+\end{lstlisting}
+
+\subsection{Evidencias de ejecución}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Strategy/docs/Captura de pantalla 2026-12-02 235456.png}
+  \caption{Prueba de ejecución del patrón Strategy}
+  \label{fig:prueba_strategy}
+\end{figure}
