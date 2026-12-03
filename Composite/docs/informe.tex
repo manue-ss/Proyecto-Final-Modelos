@@ -1,0 +1,149 @@
+\section{Patrón Estructural: Composite}
+\label{sec:patron_composite}
+
+\subsection{Situación problema}
+La red de transporte se organiza jerárquicamente en zonas tarifarias que agrupan estaciones, y cada estación reúne andenes individuales con capacidad máxima y ocupación actual. Operativamente se requiere consultar el aforo máximo, la ocupación acumulada y el porcentaje de saturación de manera uniforme tanto para un andén aislado como para una estación o una zona completa, evitando tratar hojas y contenedores con lógicas separadas.
+
+\subsection{Pregunta problema}
+¿Cómo puede el sistema consultar y agregar aforo, ocupación y saturación de forma uniforme sobre andenes individuales, estaciones y zonas tarifarias sin distinguir en el cliente entre elementos hoja y elementos compuestos?
+
+\subsection{Solución mediante el patrón Composite}
+El patrón Composite unifica la representación de hojas (\texttt{Platform}) y contenedores (\texttt{Station} y \texttt{Zone}) bajo la interfaz común \texttt{NetworkElement}. Cada compuesto delega y acumula recursivamente los valores de \texttt{getMaxCapacity()} y \texttt{getCurrentOccupancy()} sobre sus hijos, mientras \texttt{getSaturationPercentage()} calcula la saturación a partir de dichos totales. Asimismo, el módulo conserva cadenas crudas delimitadas por \texttt{"|"} y delega el formateo y la interacción por consola a \texttt{LineBreakFormatter} y \texttt{CommonIO}.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Composite/docs/Composite_p.drawio.png}
+  \caption{Diagrama de clases del patrón Composite}
+  \label{fig:diagrama_composite}
+\end{figure}
+El diagrama presenta la jerarquía del módulo \texttt{co.edu.udistrital.composite}, mostrando el componente \texttt{NetworkElement}, la hoja \texttt{Platform}, los compuestos \texttt{Station} y \texttt{Zone}, la fachada \texttt{ClientComposite} y el punto de entrada \texttt{Main}.
+
+\subsection{Rol de las clases en el código y el diagrama}
+La jerarquía trata por igual a hojas y compuestos mediante \texttt{NetworkElement}, restringiendo por defecto \texttt{addChild} y \texttt{removeChild} en elementos hoja y separando la interacción de consola en \texttt{CommonIO} (\texttt{IIn}, \texttt{IOut}, \texttt{IOFactory}).
+
+\begin{itemize}
+  \item \textbf{Componente (NetworkElement)}: Define \texttt{FIELD\_DELIMITER = "|"}, consulta de nombre, aforo máximo y ocupación actual, cálculo por defecto de \texttt{getSaturationPercentage()}, operaciones \texttt{addChild} y \texttt{removeChild}, y serialización cruda mediante \texttt{toRawString()}.
+  \item \textbf{Hoja (Platform)}: Representa un andén individual con capacidad máxima y ocupación actual, valida límites en constructor y en \texttt{registerPassengers} / \texttt{releasePassengers}, e impide superar la capacidad máxima.
+  \item \textbf{Compuesto de estación (Station)}: Agrupa subelementos de red (como \texttt{Platform}), permite agregar y quitar hijos, suma recursivamente aforo y ocupación y genera su reporte crudo delimitado.
+  \item \textbf{Compuesto de zona (Zone)}: Agrupa estaciones u otros elementos de red a nivel superior, calcula recursivamente totales de capacidad, ocupación y saturación y expone su resumen crudo.
+  \item \textbf{Cliente (ClientComposite)}: Gestiona la jerarquía, registra pasajeros en un andén, consulta totales agregados, formatea salidas con \texttt{LineBreakFormatter} y usa \texttt{CommonIO}.
+  \item \textbf{Punto de entrada (Main)}: Instancia \texttt{ClientComposite} y ejecuta el flujo interactivo por consola.
+\end{itemize}
+
+\subsection{Código de las clases}
+\begin{lstlisting}[caption={Componente \texttt{NetworkElement}}]
+package co.edu.udistrital.composite;
+
+public interface NetworkElement {
+
+    String FIELD_DELIMITER = "|";
+
+    String getName();
+
+    int getMaxCapacity();
+
+    int getCurrentOccupancy();
+
+    default double getSaturationPercentage() {
+        int capacity = getMaxCapacity();
+        if (capacity <= 0) {
+            return 0.0;
+        }
+        return (getCurrentOccupancy() * 100.0) / capacity;
+    }
+
+    default void addChild(NetworkElement child) {
+        throw new UnsupportedOperationException(
+                "El elemento '" + getName() + "' no soporta subelementos."
+        );
+    }
+
+    default boolean removeChild(NetworkElement child) {
+        throw new UnsupportedOperationException(
+                "El elemento '" + getName() + "' no soporta subelementos."
+        );
+    }
+
+    String toRawString();
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Hoja \texttt{Platform}}]
+package co.edu.udistrital.composite;
+
+import java.util.Locale;
+
+public class Platform implements NetworkElement {
+
+    private final String name;
+    private final int maxCapacity;
+    private int currentOccupancy;
+
+    public Platform(String name, int maxCapacity, int initialOccupancy) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("El nombre del anden no puede ser nulo o vacio.");
+        }
+        if (maxCapacity <= 0) {
+            throw new IllegalArgumentException("La capacidad maxima del anden debe ser mayor que cero.");
+        }
+        if (initialOccupancy < 0) {
+            throw new IllegalArgumentException("La ocupacion inicial no puede ser negativa.");
+        }
+        if (initialOccupancy > maxCapacity) {
+            throw new IllegalArgumentException(
+                    "La ocupacion (" + initialOccupancy + ") excede la capacidad maxima (" + maxCapacity + ") del anden."
+            );
+        }
+        this.name = name.trim();
+        this.maxCapacity = maxCapacity;
+        this.currentOccupancy = initialOccupancy;
+    }
+
+    public Platform(String name, int maxCapacity) {
+        this(name, maxCapacity, 0);
+    }
+
+    public void registerPassengers(int passengers) {
+        if (passengers <= 0) {
+            throw new IllegalArgumentException("La cantidad de pasajeros a registrar debe ser mayor que cero.");
+        }
+        int updatedOccupancy = this.currentOccupancy + passengers;
+        if (updatedOccupancy > this.maxCapacity) {
+            throw new IllegalArgumentException(
+                    "Registrar " + passengers + " pasajeros excede la capacidad maxima (" + maxCapacity + ") del anden " + name + "."
+            );
+        }
+        this.currentOccupancy = updatedOccupancy;
+    }
+
+    public void releasePassengers(int passengers) {
+        if (passengers <= 0) {
+            throw new IllegalArgumentException("La cantidad de pasajeros a retirar debe ser mayor que cero.");
+        }
+        if (passengers > this.currentOccupancy) {
+            throw new IllegalArgumentException("No se pueden retirar mas pasajeros que la ocupacion actual del anden.");
+        }
+        this.currentOccupancy -= passengers;
+    }
+
+    @Override
+    public String getName() {
+        return name;
+    }
+
+    @Override
+    public int getMaxCapacity() {
+        return maxCapacity;
+    }
+
+    @Override
+    public int getCurrentOccupancy() {
+        return currentOccupancy;
+    }
+
+    @Override
+    public String toRawString() {
+        return "Anden: " + name
+                + FIELD_DELIMITER + "Ocupacion: " + currentOccupancy + "/" + maxCapacity
+                + FIELD
