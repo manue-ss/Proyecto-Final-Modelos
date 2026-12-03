@@ -1,0 +1,412 @@
+\section{Patrón de Comportamiento: Observer}
+\label{sec:patron_observer}
+
+\subsection{Situación problema}
+Cuando una línea de transporte cambia de estado operativo (por ejemplo a \texttt{NORMAL}, \texttt{DELAYED} o \texttt{SUSPENDED}), múltiples canales de información deben actualizarse de forma sincronizada y automática, incluyendo el Tablero de Estación, la Alerta de Despacho y la App de Pasajeros. Si el monitor de línea acopla directamente cada canal concreto o exige consultas manuales, agregar o quitar canales en caliente resulta rígido y propenso a inconsistencias.
+
+\subsection{Pregunta problema}
+¿Cómo puede el monitor de una línea de transporte notificar automáticamente los cambios de estado a múltiples canales y permitir suscribir o desuscribir observadores en caliente sin acoplar el sujeto a las implementaciones de cada canal?
+
+\subsection{Solución mediante el patrón Observer}
+El patrón Observer resuelve este problema mediante \texttt{LineMonitor} (implementando \texttt{LineStatusSubject}), que administra una lista dinámica de observadores \texttt{LineObserver} (\texttt{StationBoardObserver}, \texttt{DispatchAlertObserver} y \texttt{PassengerAppObserver}) y los notifica automáticamente cada vez que cambia el estado de la línea mediante \texttt{changeStatus(String)}. El módulo utiliza el delimitador \texttt{"|"} y delega la entrada/salida y el formateo de consola a \texttt{CommonIO} y \texttt{LineBreakFormatter}.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[0.8\linewidth]{Observer/docs/Observer_p.drawio.png}
+  \caption{Diagrama de clases del patrón Observer}
+  \label{fig:diagrama_observer}
+\end{figure}
+El diagrama presenta la estructura del módulo \texttt{co.edu.udistrital.observer}, incluyendo la interfaz sujeto \texttt{LineStatusSubject}, el sujeto concreto \texttt{LineMonitor}, la interfaz \texttt{LineObserver}, los canales concretos, la vista cliente \texttt{ClientObserver} y el punto de entrada \texttt{Main}.
+
+\subsection{Rol de las clases en el código y el diagrama}
+La arquitectura desacopla el emisor de eventos de estado respecto a los canales consumidores mediante suscripción y notificación dinámica, mientras \texttt{CommonIO} (\texttt{IIn}, \texttt{IOut}, \texttt{IOFactory}) y \texttt{LineBreakFormatter} gestionan la interacción y presentación en consola.
+
+\begin{itemize}
+  \item \textbf{Interfaz observadora (LineObserver)}: Define \texttt{FIELD\_DELIMITER = "|"}, la recepción de cambios de estado (\texttt{onLineStatusChanged}), el nombre del canal (\texttt{getObserverName}) y la consulta de la última notificación cruda (\texttt{getLastNotificationRaw}).
+  \item \textbf{Observadores concretos (StationBoardObserver, DispatchAlertObserver y PassengerAppObserver)}: Representan el Tablero de Estación, la Alerta de Despacho y la App de Pasajeros; registran el último estado recibido y el conteo de eventos.
+  \item \textbf{Interfaz de sujeto (LineStatusSubject)}: Define las operaciones de suscripción (\texttt{subscribe}), desuscripción (\texttt{unsubscribe}) y cambio de estado (\texttt{changeStatus}).
+  \item \textbf{Sujeto concreto (LineMonitor)}: Mantiene la línea y su estado actual, permite suscribir o desuscribir observadores en caliente y notifica a los activos.
+  \item \textbf{Cliente (ClientObserver)}: Implementa la interacción por consola con \texttt{CommonIO} para cambiar estados, suscribir o desuscribir canales y formatear salidas con \texttt{LineBreakFormatter}.
+  \item \textbf{Punto de entrada (Main)}: Instancia \texttt{ClientObserver} y ejecuta el programa.
+\end{itemize}
+
+\subsection{Código de las clases}
+\begin{lstlisting}[caption={Interfaz \texttt{LineObserver} y observadores concretos}]
+package co.edu.udistrital.observer;
+
+public interface LineObserver {
+
+    String FIELD_DELIMITER = "|";
+
+    void onLineStatusChanged(String lineCode, String newStatus);
+
+    String getObserverName();
+
+    String getLastNotificationRaw();
+}
+
+class StationBoardObserver implements LineObserver {
+
+    private final String observerName;
+    private String lastLineCode;
+    private String lastStatus;
+    private int notificationCount;
+
+    public StationBoardObserver(String observerName) {
+        if (observerName == null || observerName.isBlank()) {
+            throw new IllegalArgumentException("El nombre del tablero no puede ser nulo o vacio.");
+        }
+        this.observerName = observerName.trim();
+    }
+
+    @Override
+    public void onLineStatusChanged(String lineCode, String newStatus) {
+        this.lastLineCode = lineCode.trim().toUpperCase();
+        this.lastStatus = newStatus.trim().toUpperCase();
+        this.notificationCount++;
+    }
+
+    @Override
+    public String getObserverName() {
+        return observerName;
+    }
+
+    @Override
+    public String getLastNotificationRaw() {
+        if (lastLineCode == null) {
+            return "Canal: " + observerName
+                    + FIELD_DELIMITER + "Linea: N/A"
+                    + FIELD_DELIMITER + "Estado: SIN_NOTIFICACION"
+                    + FIELD_DELIMITER + "Eventos: 0";
+        }
+        return "Canal: " + observerName
+                + FIELD_DELIMITER + "Linea: " + lastLineCode
+                + FIELD_DELIMITER + "Estado: " + lastStatus
+                + FIELD_DELIMITER + "Eventos: " + notificationCount;
+    }
+
+    public String getLastStatus() {
+        return lastStatus;
+    }
+
+    public int getNotificationCount() {
+        return notificationCount;
+    }
+}
+
+class DispatchAlertObserver implements LineObserver {
+
+    private final String observerName;
+    private String lastLineCode;
+    private String lastStatus;
+    private int notificationCount;
+
+    public DispatchAlertObserver(String observerName) {
+        if (observerName == null || observerName.isBlank()) {
+            throw new IllegalArgumentException("El nombre de la alerta no puede ser nulo o vacio.");
+        }
+        this.observerName = observerName.trim();
+    }
+
+    @Override
+    public void onLineStatusChanged(String lineCode, String newStatus) {
+        this.lastLineCode = lineCode.trim().toUpperCase();
+        this.lastStatus = newStatus.trim().toUpperCase();
+        this.notificationCount++;
+    }
+
+    @Override
+    public String getObserverName() {
+        return observerName;
+    }
+
+    @Override
+    public String getLastNotificationRaw() {
+        if (lastLineCode == null) {
+            return "Canal: " + observerName
+                    + FIELD_DELIMITER + "Linea: N/A"
+                    + FIELD_DELIMITER + "Alerta: SIN_NOTIFICACION"
+                    + FIELD_DELIMITER + "Eventos: 0";
+        }
+        return "Canal: " + observerName
+                + FIELD_DELIMITER + "Linea: " + lastLineCode
+                + FIELD_DELIMITER + "Alerta: " + lastStatus
+                + FIELD_DELIMITER + "Eventos: " + notificationCount;
+    }
+
+    public String getLastStatus() {
+        return lastStatus;
+    }
+
+    public int getNotificationCount() {
+        return notificationCount;
+    }
+}
+
+class PassengerAppObserver implements LineObserver {
+
+    private final String observerName;
+    private String lastLineCode;
+    private String lastStatus;
+    private int notificationCount;
+
+    public PassengerAppObserver(String observerName) {
+        if (observerName == null || observerName.isBlank()) {
+            throw new IllegalArgumentException("El nombre de la app no puede ser nulo o vacio.");
+        }
+        this.observerName = observerName.trim();
+    }
+
+    @Override
+    public void onLineStatusChanged(String lineCode, String newStatus) {
+        this.lastLineCode = lineCode.trim().toUpperCase();
+        this.lastStatus = newStatus.trim().toUpperCase();
+        this.notificationCount++;
+    }
+
+    @Override
+    public String getObserverName() {
+        return observerName;
+    }
+
+    @Override
+    public String getLastNotificationRaw() {
+        if (lastLineCode == null) {
+            return "Canal: " + observerName
+                    + FIELD_DELIMITER + "Linea: N/A"
+                    + FIELD_DELIMITER + "Estado App: SIN_NOTIFICACION"
+                    + FIELD_DELIMITER + "Eventos: 0";
+        }
+        return "Canal: " + observerName
+                + FIELD_DELIMITER + "Linea: " + lastLineCode
+                + FIELD_DELIMITER + "Estado App: " + lastStatus
+                + FIELD_DELIMITER + "Eventos: " + notificationCount;
+    }
+
+    public String getLastStatus() {
+        return lastStatus;
+    }
+
+    public int getNotificationCount() {
+        return notificationCount;
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Sujeto \texttt{LineStatusSubject} y monitor concreto \texttt{LineMonitor}}]
+package co.edu.udistrital.observer;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+public interface LineStatusSubject {
+
+    void subscribe(LineObserver observer);
+
+    boolean unsubscribe(LineObserver observer);
+
+    String changeStatus(String newStatus);
+}
+
+class LineMonitor implements LineStatusSubject {
+
+    private final String lineCode;
+    private final List<LineObserver> observers = new ArrayList<>();
+    private String currentStatus;
+
+    public LineMonitor(String lineCode) {
+        if (lineCode == null || lineCode.isBlank()) {
+            throw new IllegalArgumentException("El codigo de linea no puede ser nulo o vacio.");
+        }
+        this.lineCode = lineCode.trim().toUpperCase(Locale.ROOT);
+        this.currentStatus = "NORMAL";
+    }
+
+    @Override
+    public void subscribe(LineObserver observer) {
+        if (observer == null) {
+            throw new IllegalArgumentException("El observador a suscribir no puede ser nulo.");
+        }
+        if (!observers.contains(observer)) {
+            observers.add(observer);
+        }
+    }
+
+    @Override
+    public boolean unsubscribe(LineObserver observer) {
+        if (observer == null) {
+            throw new IllegalArgumentException("El observador a desuscribir no puede ser nulo.");
+        }
+        return observers.remove(observer);
+    }
+
+    @Override
+    public String changeStatus(String newStatus) {
+        if (newStatus == null || newStatus.isBlank()) {
+            throw new IllegalArgumentException("El nuevo estado de la linea no puede ser nulo o vacio.");
+        }
+        String normalizedStatus = newStatus.trim().toUpperCase(Locale.ROOT);
+        this.currentStatus = normalizedStatus;
+
+        List<LineObserver> snapshot = new ArrayList<>(observers);
+        for (LineObserver observer : snapshot) {
+            observer.onLineStatusChanged(this.lineCode, this.currentStatus);
+        }
+
+        return "Linea: " + this.lineCode
+                + LineObserver.FIELD_DELIMITER + "Nuevo Estado: " + this.currentStatus
+                + LineObserver.FIELD_DELIMITER + "Observadores Notificados: " + snapshot.size();
+    }
+
+    public String getLineCode() {
+        return lineCode;
+    }
+
+    public String getCurrentStatus() {
+        return currentStatus;
+    }
+
+    public List<LineObserver> getObservers() {
+        return Collections.unmodifiableList(observers);
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Cliente \texttt{ClientObserver} y punto de entrada \texttt{Main}}]
+package co.edu.udistrital.observer;
+
+import co.edu.udistrital.io.view.IIn;
+import co.edu.udistrital.io.view.IOFactory;
+import co.edu.udistrital.io.view.IOut;
+import co.edu.udistrital.io.view.LineBreakFormatter;
+import java.util.Locale;
+
+public class ClientObserver {
+
+    private final IIn input;
+    private final IOut output;
+    private final LineMonitor monitor;
+    private final StationBoardObserver stationBoard;
+    private final DispatchAlertObserver dispatchAlert;
+    private final PassengerAppObserver passengerApp;
+
+    public ClientObserver() {
+        this(
+                new IOFactory(),
+                new LineMonitor("LINEA-1"),
+                new StationBoardObserver("Tablero de Estacion"),
+                new DispatchAlertObserver("Alerta de Despacho"),
+                new PassengerAppObserver("App de Pasajeros")
+        );
+    }
+
+    public ClientObserver(
+            IOFactory ioFactory,
+            LineMonitor monitor,
+            StationBoardObserver stationBoard,
+            DispatchAlertObserver dispatchAlert,
+            PassengerAppObserver passengerApp
+    ) {
+        if (ioFactory == null || monitor == null || stationBoard == null
+                || dispatchAlert == null || passengerApp == null) {
+            throw new IllegalArgumentException("Las dependencias de ClientObserver no pueden ser nulas.");
+        }
+        this.input = ioFactory.consoleIn();
+        this.output = ioFactory.consoleOut();
+        this.monitor = monitor;
+        this.stationBoard = stationBoard;
+        this.dispatchAlert = dispatchAlert;
+        this.passengerApp = passengerApp;
+
+        this.monitor.subscribe(this.stationBoard);
+        this.monitor.subscribe(this.dispatchAlert);
+        this.monitor.subscribe(this.passengerApp);
+    }
+
+    public LineMonitor getMonitor() {
+        return monitor;
+    }
+
+    public StationBoardObserver getStationBoard() {
+        return stationBoard;
+    }
+
+    public DispatchAlertObserver getDispatchAlert() {
+        return dispatchAlert;
+    }
+
+    public PassengerAppObserver getPassengerApp() {
+        return passengerApp;
+    }
+
+    public void run() {
+        output.showLine("=== Notificacion de Estado de Linea (Patron Observer) ===");
+        boolean running = true;
+        while (running) {
+            output.showLine("Linea: " + monitor.getLineCode() + " | Estado actual: " + monitor.getCurrentStatus());
+            output.showLine("1. Cambiar estado (NORMAL/DELAYED/SUSPENDED) | 2. Suscribir canal | 3. Desuscribir canal | 4. Ver canales | 5. Salir");
+            output.show("Seleccione opcion: ");
+            String option = input.nextLine().trim();
+
+            try {
+                if ("1".equals(option)) {
+                    output.show("Ingrese nuevo estado (NORMAL, DELAYED, SUSPENDED): ");
+                    String newStatus = input.nextLine().trim().toUpperCase(Locale.ROOT);
+                    String rawSummary = monitor.changeStatus(newStatus);
+                    output.showLine("=== NOTIFICACION ENVIADA ===");
+                    output.showLine(LineBreakFormatter.format(rawSummary, LineObserver.FIELD_DELIMITER));
+                } else if ("2".equals(option)) {
+                    LineObserver target = selectChannelPrompt();
+                    monitor.subscribe(target);
+                    output.showLine("Canal suscrito: " + target.getObserverName());
+                } else if ("3".equals(option)) {
+                    LineObserver target = selectChannelPrompt();
+                    boolean removed = monitor.unsubscribe(target);
+                    output.showLine(removed ? "Canal desuscrito: " + target.getObserverName() : "El canal no estaba suscrito.");
+                } else if ("4".equals(option)) {
+                    output.showLine("=== ULTIMO ESTADO POR CANAL ===");
+                    output.showLine(LineBreakFormatter.format(stationBoard.getLastNotificationRaw(), LineObserver.FIELD_DELIMITER));
+                    output.showLine(LineBreakFormatter.format(dispatchAlert.getLastNotificationRaw(), LineObserver.FIELD_DELIMITER));
+                    output.showLine(LineBreakFormatter.format(passengerApp.getLastNotificationRaw(), LineObserver.FIELD_DELIMITER));
+                } else if ("5".equals(option)) {
+                    running = false;
+                } else {
+                    output.showError("Opcion no valida: " + option);
+                }
+            } catch (IllegalArgumentException ex) {
+                output.showError(ex.getMessage());
+            }
+        }
+    }
+
+    private LineObserver selectChannelPrompt() {
+        output.showLine("1. Tablero de Estacion | 2. Alerta de Despacho | 3. App de Pasajeros");
+        output.show("Seleccione canal: ");
+        String ch = input.nextLine().trim();
+        return switch (ch) {
+            case "1" -> stationBoard;
+            case "2" -> dispatchAlert;
+            case "3" -> passengerApp;
+            default -> throw new IllegalArgumentException("Canal no valido: " + ch);
+        };
+    }
+}
+
+class Main {
+
+    public static void main(String[] args) {
+        new ClientObserver().run();
+    }
+}
+\end{lstlisting}
+
+\subsection{Evidencias de ejecución}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Observer/docs/Captura de pantalla 2026-12-02 234536.png}
+  \caption{Prueba de ejecución del patrón Observer}
+  \label{fig:prueba_observer}
+\end{figure}
