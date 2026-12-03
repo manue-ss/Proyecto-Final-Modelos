@@ -1,0 +1,265 @@
+\section{Patrón de Comportamiento: Template Method}
+\label{sec:patron_template_method}
+
+\subsection{Situación problema}
+En la gestión financiera de abonos de movilidad (Mensual, Estudiantil y Corporativo), el proceso de liquidación y cierre debe respetar siempre una secuencia estricta de etapas: validar el titular y el monto base, calcular el ajuste o descuento propio del tipo de abono, aplicar el recargo administrativo cuando corresponda y emitir el comprobante final. Duplicar este flujo en cada clase concreta expone el sistema a alterar el orden de validación o cálculo entre modalidades.
+
+\subsection{Pregunta problema}
+¿Cómo puede el sistema garantizar el mismo orden estricto de liquidación y cierre para distintos tipos de abono permitiendo que cada modalidad defina su propio ajuste y recargo administrativo?
+
+\subsection{Solución mediante el patrón Template Method}
+El patrón Template Method resuelve este problema definiendo en la clase abstracta \texttt{PassSettlementTemplate} el método plantilla \texttt{final settle(String, double)}, el cual fija la secuencia invariante de ejecución y delega los pasos variables a las subclases \texttt{MonthlyPassSettlement}, \texttt{StudentPassSettlement} y \texttt{CorporatePassSettlement}. El módulo utiliza el delimitador \texttt{"|"} y delega la entrada/salida y el formateo de consola a \texttt{CommonIO} y \texttt{LineBreakFormatter}.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{TemplateMethod/docs/Template_p.drawio.png}
+  \caption{Diagrama de clases del patrón Template Method}
+  \label{fig:diagrama_template_method}
+\end{figure}
+El diagrama presenta la estructura del módulo \texttt{co.edu.udistrital.templatemethod}, mostrando la clase plantilla abstracta \texttt{PassSettlementTemplate}, sus tres implementaciones concretas, la vista cliente \texttt{ClientTemplateMethod} y el punto de entrada \texttt{Main}.
+
+\subsection{Rol de las clases en el código y el diagrama}
+La arquitectura asegura un flujo invariante de liquidación mediante un método plantilla \texttt{final} en la clase base mientras especializa cálculos y recargos en las subclases, y delega la interacción de consola a \texttt{CommonIO} (\texttt{IIn}, \texttt{IOut}, \texttt{IOFactory}) y \texttt{LineBreakFormatter}.
+
+\begin{itemize}
+  \item \textbf{Clase plantilla abstracta (PassSettlementTemplate)}: Define \texttt{FIELD\_DELIMITER = "|"}, el método plantilla \texttt{final settle(String, double)} y los pasos concretos, gancho y abstractos del proceso de liquidación, registrando el orden de ejecución.
+  \item \textbf{Subclases concretas (MonthlyPassSettlement, StudentPassSettlement y CorporatePassSettlement)}: Implementan respectivamente las reglas de descuento y recargo administrativo para los abonos Mensual, Estudiantil y Corporativo.
+  \item \textbf{Cliente (ClientTemplateMethod)}: Implementa la interacción por consola usando \texttt{CommonIO} para seleccionar el tipo de abono, ejecutar la liquidación y formatear el comprobante con \texttt{LineBreakFormatter}.
+  \item \textbf{Punto de entrada (Main)}: Instancia \texttt{ClientTemplateMethod} y ejecuta el programa.
+\end{itemize}
+
+\subsection{Código de las clases}
+\begin{lstlisting}[caption={Clase abstracta \texttt{PassSettlementTemplate}}]
+package co.edu.udistrital.templatemethod;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+public abstract class PassSettlementTemplate {
+
+    public static final String FIELD_DELIMITER = "|";
+
+    private final List<String> executedSteps = new ArrayList<>();
+
+    public final String settle(String holderName, double baseAmount) {
+        executedSteps.clear();
+
+        validateHolderAndAmount(holderName, baseAmount);
+        recordStep("VALIDATE_HOLDER_AND_AMOUNT");
+
+        String normalizedHolder = holderName.trim();
+        double adjustedAmount = calculatePassAdjustment(normalizedHolder, baseAmount);
+        recordStep("CALCULATE_PASS_ADJUSTMENT");
+
+        double finalAmount = applyAdministrativeSurcharge(normalizedHolder, baseAmount, adjustedAmount);
+        recordStep("APPLY_ADMINISTRATIVE_SURCHARGE");
+
+        String receipt = formatSettlementReceipt(normalizedHolder, baseAmount, adjustedAmount, finalAmount);
+        recordStep("EMIT_RECEIPT");
+
+        return receipt;
+    }
+
+    protected void validateHolderAndAmount(String holderName, double baseAmount) {
+        if (holderName == null || holderName.isBlank()) {
+            throw new IllegalArgumentException("El nombre del titular no puede ser nulo o vacio.");
+        }
+        if (baseAmount <= 0) {
+            throw new IllegalArgumentException("El monto base debe ser mayor que cero.");
+        }
+    }
+
+    protected abstract double calculatePassAdjustment(String holderName, double baseAmount);
+
+    protected double applyAdministrativeSurcharge(String holderName, double baseAmount, double adjustedAmount) {
+        return adjustedAmount;
+    }
+
+    protected String formatSettlementReceipt(
+            String holderName,
+            double baseAmount,
+            double adjustedAmount,
+            double finalAmount
+    ) {
+        return "Abono: " + getPassTypeName()
+                + FIELD_DELIMITER + "Titular: " + holderName
+                + FIELD_DELIMITER + "Monto Base: $" + formatMoney(baseAmount)
+                + FIELD_DELIMITER + "Tras Ajuste: $" + formatMoney(adjustedAmount)
+                + FIELD_DELIMITER + "Total Final: $" + formatMoney(finalAmount);
+    }
+
+    protected static String formatMoney(double amount) {
+        return String.format(Locale.ROOT, "%.0f", amount);
+    }
+
+    private void recordStep(String stepName) {
+        executedSteps.add(stepName);
+    }
+
+    public List<String> getExecutedSteps() {
+        return Collections.unmodifiableList(executedSteps);
+    }
+
+    public abstract String getPassTypeName();
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Subclases concretas \texttt{MonthlyPassSettlement}, \texttt{StudentPassSettlement} y \texttt{CorporatePassSettlement}}]
+package co.edu.udistrital.templatemethod;
+
+public class MonthlyPassSettlement extends PassSettlementTemplate {
+
+    private static final double DISCOUNT_RATE = 0.10;
+    private static final double ADMIN_SURCHARGE = 1500.0;
+
+    @Override
+    protected double calculatePassAdjustment(String holderName, double baseAmount) {
+        return baseAmount * (1.0 - DISCOUNT_RATE);
+    }
+
+    @Override
+    protected double applyAdministrativeSurcharge(String holderName, double baseAmount, double adjustedAmount) {
+        return adjustedAmount + ADMIN_SURCHARGE;
+    }
+
+    @Override
+    public String getPassTypeName() {
+        return "MENSUAL";
+    }
+}
+
+class StudentPassSettlement extends PassSettlementTemplate {
+
+    private static final double STUDENT_DISCOUNT_RATE = 0.35;
+
+    @Override
+    protected double calculatePassAdjustment(String holderName, double baseAmount) {
+        return baseAmount * (1.0 - STUDENT_DISCOUNT_RATE);
+    }
+
+    @Override
+    public String getPassTypeName() {
+        return "ESTUDIANTIL";
+    }
+}
+
+class CorporatePassSettlement extends PassSettlementTemplate {
+
+    private static final double CORPORATE_DISCOUNT_RATE = 0.15;
+    private static final double CORPORATE_ADMIN_SURCHARGE = 3000.0;
+
+    @Override
+    protected double calculatePassAdjustment(String holderName, double baseAmount) {
+        return baseAmount * (1.0 - CORPORATE_DISCOUNT_RATE);
+    }
+
+    @Override
+    protected double applyAdministrativeSurcharge(String holderName, double baseAmount, double adjustedAmount) {
+        return adjustedAmount + CORPORATE_ADMIN_SURCHARGE;
+    }
+
+    @Override
+    public String getPassTypeName() {
+        return "CORPORATIVO";
+    }
+}
+\end{lstlisting}
+
+\begin{lstlisting}[caption={Cliente \texttt{ClientTemplateMethod} y punto de entrada \texttt{Main}}]
+package co.edu.udistrital.templatemethod;
+
+import co.edu.udistrital.io.view.IIn;
+import co.edu.udistrital.io.view.IOFactory;
+import co.edu.udistrital.io.view.IOut;
+import co.edu.udistrital.io.view.LineBreakFormatter;
+
+public class ClientTemplateMethod {
+
+    private final IIn input;
+    private final IOut output;
+    private PassSettlementTemplate settlement;
+
+    public ClientTemplateMethod() {
+        this(new IOFactory(), new MonthlyPassSettlement());
+    }
+
+    public ClientTemplateMethod(IOFactory ioFactory, PassSettlementTemplate settlement) {
+        if (ioFactory == null || settlement == null) {
+            throw new IllegalArgumentException("Las dependencias de ClientTemplateMethod no pueden ser nulas.");
+        }
+        this.input = ioFactory.consoleIn();
+        this.output = ioFactory.consoleOut();
+        this.settlement = settlement;
+    }
+
+    public PassSettlementTemplate getSettlement() {
+        return settlement;
+    }
+
+    public void setSettlement(PassSettlementTemplate settlement) {
+        if (settlement == null) {
+            throw new IllegalArgumentException("La plantilla de liquidacion no puede ser nula.");
+        }
+        this.settlement = settlement;
+    }
+
+    public void run() {
+        output.showLine("=== Liquidacion y Cierre de Abonos (Patron Template Method) ===");
+        boolean running = true;
+        while (running) {
+            output.showLine("Tipo de abono activo: " + settlement.getPassTypeName());
+            output.showLine("1. Seleccionar tipo de abono | 2. Liquidar abono | 3. Salir");
+            output.show("Seleccione opcion: ");
+            String option = input.nextLine().trim();
+
+            try {
+                if ("1".equals(option)) {
+                    output.showLine("1. Mensual | 2. Estudiantil | 3. Corporativo");
+                    output.show("Seleccione tipo: ");
+                    String typeOpt = input.nextLine().trim();
+                    PassSettlementTemplate chosen = switch (typeOpt) {
+                        case "1" -> new MonthlyPassSettlement();
+                        case "2" -> new StudentPassSettlement();
+                        case "3" -> new CorporatePassSettlement();
+                        default -> throw new IllegalArgumentException("Tipo de abono no valido: " + typeOpt);
+                    };
+                    setSettlement(chosen);
+                    output.showLine("Tipo de abono seleccionado: " + chosen.getPassTypeName());
+                } else if ("2".equals(option)) {
+                    output.show("Ingrese nombre del titular: ");
+                    String holder = input.nextLine().trim();
+                    output.show("Ingrese monto base: ");
+                    double amount = input.nextDouble();
+                    String rawReceipt = settlement.settle(holder, amount);
+                    output.showLine("=== COMPROBANTE DE LIQUIDACION ===");
+                    output.showLine(LineBreakFormatter.format(rawReceipt, PassSettlementTemplate.FIELD_DELIMITER));
+                } else if ("3".equals(option)) {
+                    running = false;
+                } else {
+                    output.showError("Opcion no valida: " + option);
+                }
+            } catch (IllegalArgumentException ex) {
+                output.showError(ex.getMessage());
+            }
+        }
+    }
+}
+
+class Main {
+
+    public static void main(String[] args) {
+        new ClientTemplateMethod().run();
+    }
+}
+\end{lstlisting}
+
+\subsection{Evidencias de ejecución}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{TemplateMethod/docs/Captura de pantalla 2026-12-02 235934.png}
+  \caption{Prueba de ejecución del patrón Template Method}
+  \label{fig:prueba_template_method}
+\end{figure}
