@@ -1,0 +1,143 @@
+\section{Patrón Creacional: Builder}
+\label{sec:patron_builder}
+
+\subsection{Situación problema}
+
+El área de programación operativa del sistema de transporte público diseña despachos especiales según la franja horaria del servicio. Las rutas expresas diurnas requieren múltiples paradas intermedias, frecuencias altas y habilitación de transbordos en distintas estaciones. En contraste, las rutas troncales nocturnas operan de forma directa entre terminales, sin transbordos y con intervalos amplios de salida. Armar estos despachos en un solo paso genera itinerarios incompletos sin hora de salida, sin estación final o con combinaciones incompatibles.
+
+\subsection{Pregunta problema}
+
+¿Cómo puede el sistema construir despachos expresos con configuraciones operativas distintas paso a paso y validar sus datos obligatorios antes de entregar el itinerario final?
+
+\subsection{Solución mediante el patrón Builder}
+
+El patrón Builder separa la secuencia de construcción de un despacho complejo de su representación final. Un director central ordena siempre los mismos pasos de armado sobre una abstracción común de constructor. Cada constructor concreto interpreta esos pasos según su perfil operativo, agregando paradas intermedias o aplicando reglas de servicio directo. Al finalizar la secuencia, el constructor entrega un producto inmutable que valida origen, destino, horario y política de transbordo. Esta separación evita constructores con múltiples parámetros opcionales y admite nuevos perfiles de despacho sin modificar al director ni al cliente.
+
+\subsection{Diagrama de clases}
+
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Builder/docs/DiagramaBuilder.png}
+  \caption{Diagrama de clases del patrón Builder}
+  \label{fig:diagrama_builder}
+\end{figure}
+
+El diagrama muestra cómo \texttt{RouteDirector} dirige a \texttt{RouteBuilder} para ensamblar \texttt{ExpressRoute} a partir de \texttt{DispatchRequest}. También representa la jerarquía de \texttt{AbstractRouteBuilder} hacia sus implementaciones y el enlace de \texttt{Client} con \texttt{BuilderConsoleView} y \texttt{Main}.
+
+\subsection{Rol de las clases en el código y el diagrama}
+
+El módulo aplica el principio de responsabilidad única al separar la captura en \texttt{BuilderConsoleView} de la orquestación en \texttt{Client} y del armado en \texttt{RouteDirector}. El principio de inversión de dependencias aparece cuando \texttt{RouteDirector} y \texttt{Client} operan sobre la interfaz \texttt{RouteBuilder} en lugar de depender de implementaciones concretas.
+
+\begin{itemize}
+\item \textbf{Punto de entrada (Main)}: Compone las dependencias del módulo, lanza el ciclo interactivo de consola y cierra el canal de entrada al finalizar.
+\item \textbf{Cliente (Client)}: Recibe las solicitudes desde la vista, selecciona el constructor según el perfil, invoca al director y guarda el historial de rutas.
+\item \textbf{Director (RouteDirector)}: Ejecuta en orden fijo los pasos de reinicio, origen, paradas, destino, horario y transbordo sobre un constructor abstracto.
+\item \textbf{Constructor abstracto (RouteBuilder)}: Define el contrato común de pasos para ensamblar y obtener una ruta expreso validada.
+\item \textbf{Base de constructores (AbstractRouteBuilder)}: Almacena el estado temporal de construcción, implementa los pasos compartidos y delega la política por defecto a sus subclases.
+\item \textbf{Constructor concreto (DaytimeExpressBuilder)}: Construye rutas expresas diurnas que admiten múltiples paradas intermedias y habilitan transbordos por defecto.
+\item \textbf{Constructor concreto (NightTrunkBuilder)}: Construye rutas troncales nocturnas directas, omite paradas intermedias, ajusta frecuencias menores a treinta minutos y fija servicio sin transbordos.
+\item \textbf{Producto (ExpressRoute)}: Representa el itinerario inmutable final y valida que origen, destino, hora, frecuencia y política cumplan las reglas del dominio.
+\item \textbf{DTO de solicitud (DispatchRequest)}: Agrupa los datos de entrada del despacho y copia de forma defensiva la lista de paradas intermedias.
+\item \textbf{Enumeración de dominio (TransferPolicy)}: Modela las políticas permitidas de transbordo junto con su descripción legible para la vista.
+\item \textbf{Vista de consola (BuilderConsoleView)}: Solicita paso a paso los datos de cada ruta mediante abstracciones de entrada y salida.
+\item \textbf{Formateador de vista (RouteFormatter)}: Imprime el menú principal, los itinerarios construidos, el historial de sesión y los mensajes de cierre o error.
+\end{itemize}
+
+\subsection{Clases principales y ejecución general}
+
+\texttt{Main} instancia las implementaciones concretas \texttt{DaytimeExpressBuilder} y \texttt{NightTrunkBuilder}, las entrega a \texttt{Client} e inicia el menú mediante \texttt{BuilderConsoleView}. \texttt{Client} recibe únicamente abstracciones como \texttt{RouteBuilder} e \texttt{IOut}, por lo cual desconoce los detalles de la consola y la lógica interna de cada constructor. Durante cada ciclo, \texttt{Main} recoge una selección desde \texttt{BuilderConsoleView} y llama a \texttt{Client}, el cual delega el ensamblado en \texttt{RouteDirector} y captura excepciones de dominio.
+
+\lstinputlisting[caption={Clase \texttt{Main} (Punto de entrada)}]{Builder/src/main/java/co/edu/udistrital/builder/Main.java}
+
+\lstinputlisting[caption={Clase \texttt{Client} (Cliente)}]{Builder/src/main/java/co/edu/udistrital/builder/controller/Client.java}
+
+\subsection{Salida del programa}
+
+El programa ejecuta la construcción interactiva de una ruta expresa diurna con paradas intermedias y una ruta troncal nocturna directa. La salida comprueba que ambos constructores producen itinerarios distintos bajo la misma secuencia del director.
+
+\begin{lstlisting}[language={}, ndkeywords={}, numbers=none, caption={Salida de consola del patrón Builder}]
+
+===============================================
+  SISTEMA DE DESPACHO EXPRESO (PATRÓN BUILDER) 
+===============================================
+1. Armar ruta de despacho paso a paso
+2. Consultar rutas construidas en la sesión
+0. Salir
+Seleccione una opción: 
+Seleccione el perfil de despacho:
+1. Expreso Diurno
+2. Troncal Nocturno
+Opción: Paso 1 - Estación de origen: Paso 2 - Paradas intermedias (escriba 'fin' para continuar):
+  Parada intermedia:   Parada intermedia:   Parada intermedia: Paso 3 - Estación de destino: Paso 4 - Hora de salida (formato HH:mm, ej. 06:30): Paso 4b - Frecuencia de despacho en minutos: Paso 5 - Seleccione la política de transbordo:
+1. Múltiples transbordos habilitados
+2. Transbordo únicamente en terminales troncales
+3. Servicio directo sin transbordos
+Opción: 
+----------- ITINERARIO DE DESPACHO ------------
+Perfil de servicio : Expreso Diurno
+Estación origen    : Portal Norte
+Paradas intermedias:Calle 100 -> Héroes
+Estación destino   : Portal Sur
+Hora de salida     : 06:30
+Frecuencia         : Cada 10 minutos
+Política transbordo: Múltiples transbordos habilitados
+-----------------------------------------------
+
+===============================================
+  SISTEMA DE DESPACHO EXPRESO (PATRÓN BUILDER) 
+===============================================
+1. Armar ruta de despacho paso a paso
+2. Consultar rutas construidas en la sesión
+0. Salir
+Seleccione una opción: 
+Seleccione el perfil de despacho:
+1. Expreso Diurno
+2. Troncal Nocturno
+Opción: Paso 1 - Estación de origen: Paso 2 - Paradas intermedias (escriba 'fin' para continuar):
+  Parada intermedia: Paso 3 - Estación de destino: Paso 4 - Hora de salida (formato HH:mm, ej. 06:30): Paso 4b - Frecuencia de despacho en minutos: Paso 5 - Seleccione la política de transbordo:
+1. Múltiples transbordos habilitados
+2. Transbordo únicamente en terminales troncales
+3. Servicio directo sin transbordos
+Opción: 
+----------- ITINERARIO DE DESPACHO ------------
+Perfil de servicio : Troncal Nocturno
+Estación origen    : Portal El Dorado
+Paradas intermedias:Ninguna (servicio directo)
+Estación destino   : Universidades
+Hora de salida     : 23:15
+Frecuencia         : Cada 30 minutos
+Política transbordo: Servicio directo sin transbordos
+-----------------------------------------------
+
+===============================================
+  SISTEMA DE DESPACHO EXPRESO (PATRÓN BUILDER) 
+===============================================
+1. Armar ruta de despacho paso a paso
+2. Consultar rutas construidas en la sesión
+0. Salir
+Seleccione una opción: Finalizando el sistema de despacho expreso.
+\end{lstlisting}
+
+\subsection{Código del modelo}
+
+Las siguientes definiciones implementan el patrón Builder, las entidades de dominio y las clases de la vista de consola.
+
+\lstinputlisting[caption={Interfaz \texttt{RouteBuilder} (Constructor abstracto)}]{Builder/src/main/java/co/edu/udistrital/builder/model/RouteBuilder.java}
+
+\lstinputlisting[caption={Clase \texttt{AbstractRouteBuilder} (Base de constructores)}]{Builder/src/main/java/co/edu/udistrital/builder/model/AbstractRouteBuilder.java}
+
+\lstinputlisting[caption={Clase \texttt{DaytimeExpressBuilder} (Constructor concreto)}]{Builder/src/main/java/co/edu/udistrital/builder/model/DaytimeExpressBuilder.java}
+
+\lstinputlisting[caption={Clase \texttt{NightTrunkBuilder} (Constructor concreto)}]{Builder/src/main/java/co/edu/udistrital/builder/model/NightTrunkBuilder.java}
+
+\lstinputlisting[caption={Clase \texttt{RouteDirector} (Director)}]{Builder/src/main/java/co/edu/udistrital/builder/model/RouteDirector.java}
+
+\lstinputlisting[caption={Clase \texttt{ExpressRoute} (Producto)}]{Builder/src/main/java/co/edu/udistrital/builder/model/ExpressRoute.java}
+
+\lstinputlisting[caption={Registro \texttt{DispatchRequest} (DTO de solicitud)}]{Builder/src/main/java/co/edu/udistrital/builder/model/DispatchRequest.java}
+
+\lstinputlisting[caption={Enumeración \texttt{TransferPolicy} (Política de transbordo)}]{Builder/src/main/java/co/edu/udistrital/builder/model/TransferPolicy.java}
+
+\lstinputlisting[caption={Clase \texttt{BuilderConsoleView} (Vista de consola)}]{Builder/src/main/java/co/edu/udistrital/builder/view/BuilderConsoleView.java}
+
+\lstinputlisting[caption={Clase \texttt{RouteFormatter} (Formateador de vista)}]{Builder/src/main/java/co/edu/udistrital/builder/view/RouteFormatter.java}
