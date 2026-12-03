@@ -1,6 +1,12 @@
-// Archivo: ServiceCenterFleetTest.java | Paquete: co.edu.udistrital.visitor
 package co.edu.udistrital.visitor;
 
+import co.edu.udistrital.visitor.model.Bus;
+import co.edu.udistrital.visitor.model.IVehicleVisitor;
+import co.edu.udistrital.visitor.model.Motorcycle;
+import co.edu.udistrital.visitor.model.ServiceCenterFleet;
+import co.edu.udistrital.visitor.model.ServiceReceipt;
+import co.edu.udistrital.visitor.model.Uber;
+import co.edu.udistrital.visitor.model.WheelRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -11,72 +17,116 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Clase de pruebas unitarias segregada para validar la estructura de objetos interna
- * (ServiceCenterFleet) y la extensibilidad OCP al agregar nuevas operaciones visitantes.
+ * Pruebas unitarias de {@link ServiceCenterFleet}: consultas en {@code O(1)},
+ * lotes mixtos y extensibilidad OCP al incorporar visitantes nuevos sin
+ * modificar vehículos.
  */
 public class ServiceCenterFleetTest {
 
-    private IServiceCenterFleet fleet;
+    private WheelRegistry catalog;
+    private ServiceCenterFleet fleet;
 
     @BeforeEach
     public void setUp() {
-        AppConfig.loadDefaultProperties();
-        WheelRegistry.loadDefaultRegistry();
-        fleet = new ServiceCenterFleet();
+        catalog = TestFixtures.defaultCatalog();
+        fleet = TestFixtures.defaultFleet(catalog);
     }
 
     @Test
-    public void testRegisterAndFindVehiclesByPlate() {
-        fleet.registerVehicle(new Bus("BUS001", 50.0, 25.0, 1));
-        fleet.registerVehicle(new Uber("UBR001", 10.0, 5.0, 1));
+    public void testRegisterAndLookupVehiclesByPlate() {
+        fleet.registerBus("bus001", 50.0, 25.0, 1, null, false);
+        fleet.registerUber("ubr001", 10.0, 5.0, 1, null, true);
 
-        assertEquals(2, fleet.getVehicles().size());
-        assertEquals("BUS001", fleet.findVehicleByPlate("bus001").getLicensePlate());
+        assertEquals(2, fleet.getVehicleSnapshots().size());
+        assertTrue(fleet.existsVehicle("BUS001"));
+        assertEquals(
+                "BUS001",
+                fleet.findVehicleSnapshot("bus001").licensePlate());
+    }
+
+    @Test
+    public void testMixedBatchExecutionDoesNotAbortOnAlreadyFullVehicle() {
+        fleet.registerBus("BUS001", 60.0, 20.0, 2, null, false);
+        fleet.registerUber("UBR002", 12.0, 12.0, 0, null, false);
+        fleet.registerMotorcycle("MOT003", 4.0, 1.0, 1, null, 200);
+
+        List<ServiceReceipt> receipts =
+                fleet.applyVisitorToAll(TestFixtures.defaultGasStation());
+
+        assertEquals(3, receipts.size());
+        assertEquals("SERVICED", receipts.get(0).statusCode());
+        assertEquals("ALREADY_FULL", receipts.get(1).statusCode());
+        assertEquals("SERVICED", receipts.get(2).statusCode());
+        assertEquals(
+                60.0,
+                fleet.findVehicleSnapshot("BUS001").currentFuel(),
+                0.0001);
+        assertEquals(
+                4.0,
+                fleet.findVehicleSnapshot("MOT003").currentFuel(),
+                0.0001);
     }
 
     @Test
     public void testDuplicateNonExistentAndEmptyFleetThrowException() {
-        fleet.registerVehicle(new Motorcycle("DUP001", 4.0, 1.0, 1));
+        fleet.registerMotorcycle("DUP001", 4.0, 1.0, 1, null, 150);
 
-        assertThrows(IllegalArgumentException.class,
-                () -> fleet.registerVehicle(new Uber("DUP001", 12.0, 5.0, 1)));
-        assertThrows(IllegalArgumentException.class,
-                () -> fleet.findVehicleByPlate("NOEX99"));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> fleet.registerUber("DUP001", 12.0, 5.0, 1, null, false));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> fleet.findVehicleSnapshot("NOEX99"));
 
-        IServiceCenterFleet emptyFleet = new ServiceCenterFleet();
-        assertThrows(IllegalArgumentException.class,
-                () -> emptyFleet.applyVisitorToAll(new GasStationVisitor()));
+        ServiceCenterFleet emptyFleet = TestFixtures.defaultFleet(catalog);
+        assertThrows(
+                IllegalStateException.class,
+                () -> emptyFleet.applyVisitorToAll(
+                        TestFixtures.defaultGasStation()));
     }
 
     @Test
-    public void testNewOperationAddedToFleetWithoutModifyingVehicleClasses() {
-        String d = AppConfig.getLineDelimiter();
-        IVehicleVisitor technicalInspectionVisitor = new IVehicleVisitor() {
+    public void testNewVisitorOperationAddedWithoutModifyingVehicles() {
+        IVehicleVisitor inspectionVisitor = new IVehicleVisitor() {
             @Override
-            public String visit(Bus bus) {
-                return "Servicio: Inspección CDA" + d + "Vehículo: Bus (" + bus.getLicensePlate() + ")";
+            public ServiceReceipt visit(Bus bus) {
+                var item = new ServiceReceipt.ReceiptItem(
+                        "INSPECTION", "BRAKES", 1.0, 485000.0, 485000.0);
+                return new ServiceReceipt(
+                        "INSPECTION", "SERVICED", bus.getVehicleType(),
+                        bus.getLicensePlate(), List.of(item), 485000.0);
             }
 
             @Override
-            public String visit(Uber uber) {
-                return "Servicio: Inspección CDA" + d + "Vehículo: Uber (" + uber.getLicensePlate() + ")";
+            public ServiceReceipt visit(Uber uber) {
+                var item = new ServiceReceipt.ReceiptItem(
+                        "INSPECTION", "EMISSIONS", 1.0, 298000.0, 298000.0);
+                return new ServiceReceipt(
+                        "INSPECTION", "SERVICED", uber.getVehicleType(),
+                        uber.getLicensePlate(), List.of(item), 298000.0);
             }
 
             @Override
-            public String visit(Motorcycle motorcycle) {
-                return "Servicio: Inspección CDA" + d + "Vehículo: Motorcycle (" + motorcycle.getLicensePlate() + ")";
+            public ServiceReceipt visit(Motorcycle motorcycle) {
+                var item = new ServiceReceipt.ReceiptItem(
+                        "INSPECTION", "LIGHTS", 1.0, 195000.0, 195000.0);
+                return new ServiceReceipt(
+                        "INSPECTION", "SERVICED", motorcycle.getVehicleType(),
+                        motorcycle.getLicensePlate(), List.of(item), 195000.0);
             }
         };
 
-        fleet.registerVehicle(new Bus("BUS001", 50.0, 25.0, 0));
-        fleet.registerVehicle(new Uber("UBR001", 10.0, 5.0, 0));
-        fleet.registerVehicle(new Motorcycle("MOT001", 3.0, 1.0, 0));
+        fleet.registerBus("BUS001", 50.0, 25.0, 0, null, false);
+        fleet.registerUber("UBR001", 10.0, 5.0, 0, null, false);
+        fleet.registerMotorcycle("MOT001", 3.0, 1.0, 0, null, 200);
 
-        List<String> reports = fleet.applyVisitorToAll(technicalInspectionVisitor);
+        List<ServiceReceipt> receipts =
+                fleet.applyVisitorToAll(inspectionVisitor);
 
-        assertEquals(3, reports.size());
-        assertTrue(reports.get(0).contains("Bus (BUS001)"));
-        assertTrue(reports.get(1).contains("Uber (UBR001)"));
-        assertTrue(reports.get(2).contains("Motorcycle (MOT001)"));
+        assertEquals(3, receipts.size());
+        assertEquals("INSPECTION", receipts.get(0).serviceCode());
+        assertEquals(485000.0, receipts.get(0).totalCost(), 0.01);
+        assertEquals(298000.0, receipts.get(1).totalCost(), 0.01);
+        assertEquals(195000.0, receipts.get(2).totalCost(), 0.01);
     }
 }
