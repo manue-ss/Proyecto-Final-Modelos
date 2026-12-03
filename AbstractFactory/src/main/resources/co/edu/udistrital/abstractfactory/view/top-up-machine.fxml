@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Priority?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/23"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="co.edu.udistrital.abstractfactory.view.TopUpMachineController"
+      stylesheets="@styles.css"
+      styleClass="root-pane"
+      spacing="12"
+      prefWidth="370"
+      prefHeight="320">
+    <padding>
+        <Insets top="14" right="14" bottom="14" left="14"/>
+    </padding>
+    <VBox styleClass="card" spacing="11">
+        <HBox alignment="CENTER_LEFT" spacing="8">
+            <Label text="Máquina de Recarga" styleClass="title-label"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="stationBadge" text="ESTACIÓN" styleClass="badge-station"/>
+        </HBox>
+        <VBox spacing="4">
+            <Label text="Credencial" styleClass="field-label"/>
+            <TextField fx:id="credentialField" promptText="Ej: NFC-1001 o QR-2002"/>
+        </VBox>
+        <VBox spacing="4">
+            <Label text="Monto a recargar ($)" styleClass="field-label"/>
+            <TextField fx:id="amountField" promptText="Ej: 5000"/>
+        </VBox>
+        <HBox spacing="10">
+            <Button text="Recargar" maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="btn-primary" onAction="#handleTopUp"/>
+            <Button text="Consultar saldo" maxWidth="Infinity" HBox.hgrow="ALWAYS" styleClass="btn-secondary" onAction="#handleConsultBalance"/>
+        </HBox>
+        <Label fx:id="statusLabel" text="Estado: Listo para operar." maxWidth="Infinity" wrapText="true" styleClass="status-box"/>
+    </VBox>
+</VBox>

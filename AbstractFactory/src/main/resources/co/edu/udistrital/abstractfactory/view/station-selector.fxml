@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.layout.VBox?>
+
+<VBox xmlns="http://javafx.com/javafx/23"
+      xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="co.edu.udistrital.abstractfactory.view.StationSelectorController"
+      stylesheets="@styles.css"
+      styleClass="root-pane"
+      spacing="14"
+      prefWidth="360"
+      prefHeight="225">
+    <padding>
+        <Insets top="16" right="16" bottom="16" left="16"/>
+    </padding>
+    <VBox styleClass="card" spacing="12">
+        <VBox spacing="3">
+            <Label text="Red Multimodal de Estaciones" styleClass="title-label"/>
+            <Label text="Seleccione la tecnología de acceso para abrir sus módulos:" styleClass="subtitle-label" wrapText="true"/>
+        </VBox>
+        <Button text="Estación NFC / Tarjeta Inteligente" maxWidth="Infinity" styleClass="btn-primary" onAction="#handleSelectNfc"/>
+        <Button text="Estación QR / Pase Móvil" maxWidth="Infinity" styleClass="btn-teal" onAction="#handleSelectQr"/>
+    </VBox>
+</VBox>
