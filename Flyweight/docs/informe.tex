@@ -1,0 +1,164 @@
+\section{Patrón Estructural: Flyweight}
+\label{sec:patron_flyweight}
+
+\subsection{Situación problema}
+El centro de control de transporte público monitorea miles de paradas y vehículos en tiempo real sobre un mapa urbano. Cada parada o bus repite datos fijos como categoría operativa, ícono, color de línea y capacidad estándar. Almacenar estos atributos repetidos en cada unidad consume memoria excesiva cuando la flota crece. Solo el código de unidad y las coordenadas geográficas cambian entre elementos individuales.
+
+\subsection{Pregunta problema}
+¿Cómo puede el tablero de monitoreo representar miles de paradas y vehículos sin duplicar en memoria los atributos compartidos entre unidades del mismo tipo?
+
+\subsection{Solución mediante el patrón Flyweight}
+El patrón Flyweight divide los datos de cada elemento en estado intrínseco y estado extrínseco. El estado intrínseco reúne los atributos fijos e inmutables compartidos por varias unidades del mismo tipo. Una fábrica central mantiene un caché de instancias compartidas y entrega la misma referencia cuando recibe una clave repetida. Cada unidad en el mapa conserva únicamente su estado extrínseco variable y apunta al objeto compartido. De esta forma, el sistema reduce las copias en memoria cuando la flota supera cientos de registros.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Flyweight/docs/DiagramaFlyweight.png}
+  \caption{Diagrama de clases del patrón Flyweight}
+  \label{fig:diagrama_flyweight}
+\end{figure}
+El diagrama muestra cómo la fábrica agrega instancias compartidas de tipo y el mapa compone paradas individuales que referencian ese tipo común. El controlador media entre las interfaces del modelo y las abstracciones de la vista.
+
+\subsection{Rol de las clases en el código y el diagrama}
+La arquitectura aplica inversión de dependencias en \texttt{Client} y \texttt{FleetMap}, porque ambos reciben interfaces como \texttt{IFleetMap}, \texttt{IFleetMapView} e \texttt{IStopTypeFactory}. La segregación de interfaces aparece en \texttt{IMapStop} e \texttt{IStopType}, que exponen contratos de solo lectura hacia la vista. La responsabilidad única separa validación en \texttt{ModelValidator}, caché en \texttt{StopTypeFactory} y menú en \texttt{ConsoleMenu}.
+
+\begin{itemize}
+  \item \textbf{Punto de entrada (Main)}: Instancia las dependencias de entrada, salida, fábrica, mapa, vista y controlador, y luego arranca el menú interactivo.
+  \item \textbf{Cliente (Client)}: Recibe las interfaces del modelo y la vista, ejecuta los casos de uso del tablero y entrega resultados o errores.
+  \item \textbf{Interfaz de tablero (IFleetMap)}: Define las operaciones del mapa para registrar unidades, actualizar coordenadas y consultar paradas, tipos y métricas.
+  \item \textbf{Tablero de flota (FleetMap)}: Gestiona las paradas registradas, coordina la fábrica compartida y calcula las métricas de uso de memoria.
+  \item \textbf{Interfaz de fábrica Flyweight (IStopTypeFactory)}: Declara los métodos para obtener, consultar y contar las instancias compartidas almacenadas en caché.
+  \item \textbf{Fábrica Flyweight (StopTypeFactory)}: Mantiene un mapa indexado por clave normalizada que reutiliza una única instancia por cada tipo registrado.
+  \item \textbf{Interfaz Flyweight (IStopType)}: Expone el estado intrínseco de solo lectura y la validación de capacidad para pasajeros.
+  \item \textbf{Flyweight concreto (StopType)}: Guarda los atributos intrínsecos inmutables compartidos entre múltiples unidades y evalúa el límite de capacidad.
+  \item \textbf{Interfaz de contexto (IMapStop)}: Expone en modo de solo lectura el código de unidad, las coordenadas, el tipo compartido y el cálculo de distancia.
+  \item \textbf{Contexto Flyweight (MapStop)}: Almacena el estado extrínseco único de cada parada junto con la referencia al tipo compartido.
+  \item \textbf{DTO de métricas (MemoryStats)}: Agrupa el total de paradas, los tipos únicos, las referencias reutilizadas y el porcentaje de ahorro.
+  \item \textbf{Validador de dominio (ModelValidator)}: Verifica cadenas no vacías, enteros positivos y coordenadas finitas antes de construir objetos del modelo.
+  \item \textbf{Interfaz de vista (IFleetMapView)}: Define los métodos de presentación para registros, listados, catálogo de tipos, métricas y errores.
+  \item \textbf{Vista de consola (ConsoleFleetMapView)}: Formatea los mensajes del dominio en español y delega la escritura en la salida abstracta.
+  \item \textbf{Menú interactivo (ConsoleMenu)}: Captura las entradas del operador, despacha las opciones desde un mapa inmutable y llama al controlador.
+\end{itemize}
+
+\subsection{Clases principales y ejecución general}
+La clase \texttt{Main} compone el sistema instanciando \texttt{IOFactory}, \texttt{StopTypeFactory}, \texttt{FleetMap}, \texttt{ConsoleFleetMapView}, \texttt{Client} y \texttt{ConsoleMenu}. El controlador \texttt{Client} depende únicamente de las abstracciones \texttt{IFleetMap} e \texttt{IFleetMapView} para ejecutar cada caso de uso. Cuando el operador registra un lote, \texttt{Client} crea la primera parada con \texttt{addStop} y reutiliza la clave mediante \texttt{addStopWithExistingType}. Para listar unidades, \texttt{Client} pasa la lista inmutable de \texttt{IMapStop} directo a la vista sin crear copias intermedias. De este modo, \texttt{Client} desconoce la estructura interna del caché y la implementación concreta de consola.
+
+\lstinputlisting[caption={Clase \texttt{Main} (Punto de entrada)}]{Flyweight/src/main/java/co/edu/udistrital/flyweight/Main.java}
+
+\lstinputlisting[caption={Clase \texttt{Client} (Cliente)}]{Flyweight/src/main/java/co/edu/udistrital/flyweight/controller/Client.java}
+
+\subsection{Salida del programa}
+La ejecución registra un lote de 50 paradas bajo el tipo \texttt{TRONCAL}, agrega dos buses bajo el tipo \texttt{ARTICULADO} y actualiza coordenadas. El reporte final comprueba que 52 paradas comparten únicamente 2 instancias de \texttt{StopType} en memoria.
+
+\begin{lstlisting}[language={}, ndkeywords={}, numbers=none, caption={Salida de consola del patrón Flyweight}]
+=== TABLERO DE FLOTA Y PARADAS (PATRÓN FLYWEIGHT) ===
+1. Registrar parada o vehículo (con definición de tipo)
+2. Registrar parada o vehículo reutilizando tipo existente
+3. Registrar lote de unidades comparztiendo un mismo tipo
+4. Actualizar coordenadas de una unidad
+5. Listar paradas y vehículos en el mapa
+6. Listar tipos únicos (StopType) en caché
+7. Ver reporte de optimización de memoria
+0. Salir
+Seleccione una opción: Clave de tipo compartido: Categoría: Nombre del ícono: Color de línea: Capacidad estándar: Prefijo de unidad (ej. PAR): Cantidad de unidades a crear: Coordenada X inicial: Coordenada Y inicial: Incremento en X por unidad: Incremento en Y por unidad: Lote registrado: 50 unidades creadas compartiendo el tipo 'TRONCAL'.
+Resumen Flyweight -> Paradas creadas: 50 | Instancias únicas StopType: 1 | Referencias reutilizadas: 49 | Ahorro: 98.0%
+
+=== TABLERO DE FLOTA Y PARADAS (PATRÓN FLYWEIGHT) ===
+1. Registrar parada o vehículo (con definición de tipo)
+2. Registrar parada o vehículo reutilizando tipo existente
+3. Registrar lote de unidades comparztiendo un mismo tipo
+4. Actualizar coordenadas de una unidad
+5. Listar paradas y vehículos en el mapa
+6. Listar tipos únicos (StopType) en caché
+7. Ver reporte de optimización de memoria
+0. Salir
+Seleccione una opción: Código de unidad/parada (ej. BUS-101): Coordenada X: Coordenada Y: Clave de tipo (ej. ARTICULADO): Categoría (ej. Bus Articulado): Nombre del ícono (ej. icon_bus_red): Color de línea (ej. Rojo): Capacidad estándar: Unidad registrada: [BUS-101] en (12.50, 18.00) -> Tipo: ARTICULADO (Bus Articulado, ícono=icon_bus, línea=Rojo, cap=160)
+Resumen Flyweight -> Paradas creadas: 51 | Instancias únicas StopType: 2 | Referencias reutilizadas: 49 | Ahorro: 96.1%
+
+=== TABLERO DE FLOTA Y PARADAS (PATRÓN FLYWEIGHT) ===
+1. Registrar parada o vehículo (con definición de tipo)
+2. Registrar parada o vehículo reutilizando tipo existente
+3. Registrar lote de unidades comparztiendo un mismo tipo
+4. Actualizar coordenadas de una unidad
+5. Listar paradas y vehículos en el mapa
+6. Listar tipos únicos (StopType) en caché
+7. Ver reporte de optimización de memoria
+0. Salir
+Seleccione una opción: Código de unidad/parada: Coordenada X: Coordenada Y: Clave de tipo ya registrado: Unidad registrada: [BUS-102] en (14.00, 19.50) -> Tipo: ARTICULADO (Bus Articulado, ícono=icon_bus, línea=Rojo, cap=160)
+Resumen Flyweight -> Paradas creadas: 52 | Instancias únicas StopType: 2 | Referencias reutilizadas: 50 | Ahorro: 96.2%
+
+=== TABLERO DE FLOTA Y PARADAS (PATRÓN FLYWEIGHT) ===
+1. Registrar parada o vehículo (con definición de tipo)
+2. Registrar parada o vehículo reutilizando tipo existente
+3. Registrar lote de unidades comparztiendo un mismo tipo
+4. Actualizar coordenadas de una unidad
+5. Listar paradas y vehículos en el mapa
+6. Listar tipos únicos (StopType) en caché
+7. Ver reporte de optimización de memoria
+0. Salir
+Seleccione una opción: Código de unidad a mover: Nueva coordenada X: Nueva coordenada Y: Posición actualizada para [BUS-101]: nuevas coordenadas (15.00, 21.00).
+
+=== TABLERO DE FLOTA Y PARADAS (PATRÓN FLYWEIGHT) ===
+1. Registrar parada o vehículo (con definición de tipo)
+2. Registrar parada o vehículo reutilizando tipo existente
+3. Registrar lote de unidades comparztiendo un mismo tipo
+4. Actualizar coordenadas de una unidad
+5. Listar paradas y vehículos en el mapa
+6. Listar tipos únicos (StopType) en caché
+7. Ver reporte de optimización de memoria
+0. Salir
+Seleccione una opción: --- Instancias únicas de StopType en caché (2) ---
+  Clave=TRONCAL | Categoría=Estación Troncal | Ícono=icon_troncal | Color=Rojo | Capacidad=250
+  Clave=ARTICULADO | Categoría=Bus Articulado | Ícono=icon_bus | Color=Rojo | Capacidad=160
+
+=== TABLERO DE FLOTA Y PARADAS (PATRÓN FLYWEIGHT) ===
+1. Registrar parada o vehículo (con definición de tipo)
+2. Registrar parada o vehículo reutilizando tipo existente
+3. Registrar lote de unidades comparztiendo un mismo tipo
+4. Actualizar coordenadas de una unidad
+5. Listar paradas y vehículos en el mapa
+6. Listar tipos únicos (StopType) en caché
+7. Ver reporte de optimización de memoria
+0. Salir
+Seleccione una opción: Resumen Flyweight -> Paradas creadas: 52 | Instancias únicas StopType: 2 | Referencias reutilizadas: 50 | Ahorro: 96.2%
+
+=== TABLERO DE FLOTA Y PARADAS (PATRÓN FLYWEIGHT) ===
+1. Registrar parada o vehículo (con definición de tipo)
+2. Registrar parada o vehículo reutilizando tipo existente
+3. Registrar lote de unidades comparztiendo un mismo tipo
+4. Actualizar coordenadas de una unidad
+5. Listar paradas y vehículos en el mapa
+6. Listar tipos únicos (StopType) en caché
+7. Ver reporte de optimización de memoria
+0. Salir
+Seleccione una opción: Sesión de monitoreo finalizada.
+\end{lstlisting}
+
+\subsection{Código del modelo}
+Las siguientes interfaces y clases completan el modelo Flyweight, la validación interna y la vista de consola.
+
+\lstinputlisting[caption={Interfaz \texttt{IFleetMap} (Tablero de flota)}]{Flyweight/src/main/java/co/edu/udistrital/flyweight/model/IFleetMap.java}
+
+\lstinputlisting[caption={Clase \texttt{FleetMap} (Implementación del tablero)}]{Flyweight/src/main/java/co/edu/udistrital/flyweight/model/FleetMap.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IStopTypeFactory} (Fábrica Flyweight)}]{Flyweight/src/main/java/co/edu/udistrital/flyweight/model/IStopTypeFactory.java}
+
+\lstinputlisting[caption={Clase \texttt{StopTypeFactory} (Fábrica Flyweight)}]{Flyweight/src/main/java/co/edu/udistrital/flyweight/model/StopTypeFactory.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IStopType} (Flyweight)}]{Flyweight/src/main/java/co/edu/udistrital/flyweight/model/IStopType.java}
+
+\lstinputlisting[caption={Clase \texttt{StopType} (Flyweight concreto)}]{Flyweight/src/main/java/co/edu/udistrital/flyweight/model/StopType.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IMapStop} (Contexto de solo lectura)}]{Flyweight/src/main/java/co/edu/udistrital/flyweight/model/IMapStop.java}
+
+\lstinputlisting[caption={Clase \texttt{MapStop} (Contexto Flyweight)}]{Flyweight/src/main/java/co/edu/udistrital/flyweight/model/MapStop.java}
+
+\lstinputlisting[caption={Record \texttt{MemoryStats} (Métricas de memoria)}]{Flyweight/src/main/java/co/edu/udistrital/flyweight/model/MemoryStats.java}
+
+\lstinputlisting[caption={Clase \texttt{ModelValidator} (Validador de invariantes)}]{Flyweight/src/main/java/co/edu/udistrital/flyweight/model/ModelValidator.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IFleetMapView} (Abstracción de vista)}]{Flyweight/src/main/java/co/edu/udistrital/flyweight/view/IFleetMapView.java}
+
+\lstinputlisting[caption={Clase \texttt{ConsoleFleetMapView} (Vista de consola)}]{Flyweight/src/main/java/co/edu/udistrital/flyweight/view/ConsoleFleetMapView.java}
+
+\lstinputlisting[caption={Clase \texttt{ConsoleMenu} (Menú interactivo)}]{Flyweight/src/main/java/co/edu/udistrital/flyweight/view/ConsoleMenu.java}
