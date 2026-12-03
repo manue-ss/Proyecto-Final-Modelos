@@ -1,0 +1,155 @@
+\section{Patrón Estructural: Decorator}
+\label{sec:patron_decorator}
+
+\subsection{Situación problema}
+Un sistema de transporte urbano cobra una tarifa base por cada pasaje de bus. Durante la operación diaria, un pasajero solicita servicios adicionales según su trayecto. El viaje incluye opcionalmente un transbordo integrado, equipaje en ruta troncal o servicio nocturno. Combinar todas estas condiciones mediante tarifas fijas separadas multiplica los casos posibles y dificulta incorporar nuevos recargos. El operador necesita calcular el valor total y el detalle del pasaje de forma dinámica.
+
+\subsection{Pregunta problema}
+¿Cómo calcular dinámicamente la tarifa y la descripción de un pasaje urbano con recargos combinables sin crear una variante fija por cada combinación?
+
+\subsection{Solución mediante el patrón Decorator}
+El patrón Decorator resuelve el problema envolviendo un viaje base dentro de capas sucesivas de recargo en tiempo de ejecución. Cada capa adicional comparte la misma interfaz del componente base y delega en el objeto envuelto. Al consultar el costo o el detalle, cada envoltura suma su recargo y concatena su descripción al resultado anterior. El orden de apilamiento varía libremente porque las capas mantienen un contrato uniforme. Agregar un nuevo servicio adicional requiere solo una nueva envoltura sin modificar las tarifas ni los servicios existentes.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Decorator/docs/DiagramaDecorator.png}
+  \caption{Diagrama de clases del patrón Decorator}
+  \label{fig:diagrama_decorator}
+\end{figure}
+El diagrama muestra la interfaz común del componente, la herencia entre el decorador abstracto y sus variantes concretas, y la agregación sobre el viaje envuelto. También separa la vista, el controlador y el modelo en capas descendentes.
+
+\subsection{Rol de las clases en el código y el diagrama}
+El módulo aplica el principio abierto-cerrado porque \texttt{TripDecorator} admite nuevos recargos sin alterar \texttt{BasicTrip}. También cumple la inversión de dependencias porque \texttt{Client} y \texttt{TripConsoleMenu} dependen de las abstracciones \texttt{ITripOutput}, \texttt{IIn}, \texttt{IOut} y \texttt{UrbanTrip}. Además, \texttt{ConfigLoader} separa la lectura de propiedades de la lógica tarifaria.
+
+\begin{itemize}
+  \item \textbf{Punto de entrada (Main)}: Carga la configuración tarifaria, instancia las dependencias de entrada, salida, vista y controlador, y arranca el menú de consola.
+  \item \textbf{Cargador de configuración (ConfigLoader)}: Lee el archivo de propiedades del subpaquete y construye una instancia de \texttt{FareConfig} con las tarifas vigentes.
+  \item \textbf{Cliente (Client)}: Ensambla la cadena de decoradores según los adicionales activos, guarda el resumen calculado y publica resultados mediante \texttt{ITripOutput}.
+  \item \textbf{Puerto de salida (ITripOutput)}: Define las operaciones de presentación que el controlador invoca para mostrar tarifas, resúmenes de viaje y errores.
+  \item \textbf{DTO de tarifas (FareRates)}: Transporta hacia la vista la tarifa base por defecto y la lista inmutable de recargos \texttt{AddonRate}.
+  \item \textbf{DTO de resumen (TripSummary)}: Entrega a la vista la ruta, la tarifa base, los adicionales activos, la descripción acumulada y el costo total.
+  \item \textbf{Componente (UrbanTrip)}: Declara el contrato común de costo y descripción que comparten el viaje base y los decoradores.
+  \item \textbf{Componente concreto (BasicTrip)}: Modela un trayecto urbano base con nombre de ruta y tarifa no negativa sin recargos adicionales.
+  \item \textbf{Decorador abstracto (TripDecorator)}: Envuelve una referencia \texttt{UrbanTrip}, delega las consultas base y valida los montos de recargo.
+  \item \textbf{Decorador concreto (TransferDecorator)}: Suma el recargo por transbordo integrado y añade su etiqueta a la descripción del trayecto.
+  \item \textbf{Decorador concreto (LuggageDecorator)}: Suma el recargo por equipaje en ruta troncal y añade su etiqueta a la descripción del trayecto.
+  \item \textbf{Decorador concreto (NightServiceDecorator)}: Suma el recargo por servicio nocturno y añade su etiqueta a la descripción del trayecto.
+  \item \textbf{Catálogo de adicionales (TripAddon)}: Enumera los adicionales disponibles del sistema y centraliza sus nombres visibles.
+  \item \textbf{Configuración de dominio (FareConfig)}: Almacena de forma inmutable y valida la tarifa base y los recargos configurados.
+  \item \textbf{Vista de salida (TripConsoleView)}: Formatea tarifas, resúmenes y errores en español y delega la escritura en \texttt{IOut}.
+  \item \textbf{Vista de menú (TripConsoleMenu)}: Presenta las opciones en consola, lee la entrada mediante \texttt{IIn} y despacha cada acción hacia \texttt{Client}.
+\end{itemize}
+
+\subsection{Clases principales y ejecución general}
+La clase \texttt{Main} carga \texttt{FareConfig} mediante \texttt{ConfigLoader}, crea \texttt{IIn} e \texttt{IOut} con \texttt{IOFactory}, construye \texttt{TripConsoleView} y entrega estas abstracciones a \texttt{Client} y \texttt{TripConsoleMenu}. El menú interactivo lee las selecciones del usuario y llama a los métodos de \texttt{Client} sin conocer las clases del modelo. Por su parte, \texttt{Client} administra el conjunto de \texttt{TripAddon} activos y envuelve \texttt{BasicTrip} con los decoradores correspondientes cada vez que el usuario cambia una opción. Finalmente, \texttt{Client} envía un \texttt{TripSummary} hacia \texttt{ITripOutput} sin conocer si la salida usa consola o interfaz gráfica.
+
+\lstinputlisting[caption={Clase \texttt{Main} (Punto de entrada)}]{Decorator/src/main/java/co/edu/udistrital/decorator/Main.java}
+
+\lstinputlisting[caption={Clase \texttt{Client} (Cliente)}]{Decorator/src/main/java/co/edu/udistrital/decorator/controller/Client.java}
+
+\subsection{Salida del programa}
+El programa inicia un viaje base en la ruta \texttt{B12 Troncal}, activa el transbordo integrado y luego añade el servicio nocturno antes de salir. La consola muestra la acumulación progresiva del costo total y del detalle descriptivo en cada paso.
+
+\begin{lstlisting}[language={}, ndkeywords={}, numbers=none, caption={Salida de consola del patrón Decorator}]
+=== Calculadora de Tarifa Urbana (Patrón Decorator) ===
+=== Tarifas vigentes del sistema ===
+Tarifa base por defecto : $3200,00
+Transbordo integrado                : +$800,00
+Equipaje en ruta troncal            : +$1500,00
+Servicio nocturno                   : +$1200,00
+
+--- Menú de Trayecto Urbano ---
+1. Iniciar viaje con tarifa base por defecto
+2. Iniciar viaje con tarifa base personalizada
+3. [ ] Activar/desactivar Transbordo integrado
+4. [ ] Activar/desactivar Equipaje en ruta troncal
+5. [ ] Activar/desactivar Servicio nocturno
+6. Limpiar todas las adiciones
+7. Consultar tarifas vigentes
+8. Ver viaje actual
+0. Salir
+Seleccione una opción: Ingrese el nombre o código de la ruta (ej. B12 Troncal): --- Desglose del viaje urbano ---
+Ruta        : B12 Troncal
+Tarifa base : $3200,00
+Adicionales : Ninguno
+Detalle     : Pasaje urbano base (Ruta B12 Troncal)
+Total a pagar: $3200,00
+
+--- Menú de Trayecto Urbano ---
+1. Iniciar viaje con tarifa base por defecto
+2. Iniciar viaje con tarifa base personalizada
+3. [ ] Activar/desactivar Transbordo integrado
+4. [ ] Activar/desactivar Equipaje en ruta troncal
+5. [ ] Activar/desactivar Servicio nocturno
+6. Limpiar todas las adiciones
+7. Consultar tarifas vigentes
+8. Ver viaje actual
+0. Salir
+Seleccione una opción: --- Desglose del viaje urbano ---
+Ruta        : B12 Troncal
+Tarifa base : $3200,00
+Adicionales : Transbordo integrado
+Detalle     : Pasaje urbano base (Ruta B12 Troncal) + Transbordo integrado
+Total a pagar: $4000,00
+
+--- Menú de Trayecto Urbano ---
+1. Iniciar viaje con tarifa base por defecto
+2. Iniciar viaje con tarifa base personalizada
+3. [X] Activar/desactivar Transbordo integrado
+4. [ ] Activar/desactivar Equipaje en ruta troncal
+5. [ ] Activar/desactivar Servicio nocturno
+6. Limpiar todas las adiciones
+7. Consultar tarifas vigentes
+8. Ver viaje actual
+0. Salir
+Seleccione una opción: --- Desglose del viaje urbano ---
+Ruta        : B12 Troncal
+Tarifa base : $3200,00
+Adicionales : Transbordo integrado, Servicio nocturno
+Detalle     : Pasaje urbano base (Ruta B12 Troncal) + Transbordo integrado + Servicio nocturno
+Total a pagar: $5200,00
+
+--- Menú de Trayecto Urbano ---
+1. Iniciar viaje con tarifa base por defecto
+2. Iniciar viaje con tarifa base personalizada
+3. [X] Activar/desactivar Transbordo integrado
+4. [ ] Activar/desactivar Equipaje en ruta troncal
+5. [X] Activar/desactivar Servicio nocturno
+6. Limpiar todas las adiciones
+7. Consultar tarifas vigentes
+8. Ver viaje actual
+0. Salir
+Seleccione una opción: Saliendo del sistema de cálculo tarifario.
+\end{lstlisting}
+
+\subsection{Código del modelo}
+Las siguientes clases e interfaces completan la jerarquía Decorator, la configuración, los DTOs y las vistas del módulo.
+
+\lstinputlisting[caption={Clase \texttt{ConfigLoader} (Cargador de configuración)}]{Decorator/src/main/java/co/edu/udistrital/decorator/ConfigLoader.java}
+
+\lstinputlisting[caption={Interfaz \texttt{UrbanTrip} (Componente)}]{Decorator/src/main/java/co/edu/udistrital/decorator/model/UrbanTrip.java}
+
+\lstinputlisting[caption={Clase \texttt{BasicTrip} (Componente concreto)}]{Decorator/src/main/java/co/edu/udistrital/decorator/model/BasicTrip.java}
+
+\lstinputlisting[caption={Clase \texttt{TripDecorator} (Decorador abstracto)}]{Decorator/src/main/java/co/edu/udistrital/decorator/model/TripDecorator.java}
+
+\lstinputlisting[caption={Clase \texttt{TransferDecorator} (Decorador concreto)}]{Decorator/src/main/java/co/edu/udistrital/decorator/model/TransferDecorator.java}
+
+\lstinputlisting[caption={Clase \texttt{LuggageDecorator} (Decorador concreto)}]{Decorator/src/main/java/co/edu/udistrital/decorator/model/LuggageDecorator.java}
+
+\lstinputlisting[caption={Clase \texttt{NightServiceDecorator} (Decorador concreto)}]{Decorator/src/main/java/co/edu/udistrital/decorator/model/NightServiceDecorator.java}
+
+\lstinputlisting[caption={Enumeración \texttt{TripAddon} (Catálogo de adicionales)}]{Decorator/src/main/java/co/edu/udistrital/decorator/model/TripAddon.java}
+
+\lstinputlisting[caption={Registro \texttt{FareConfig} (Configuración de dominio)}]{Decorator/src/main/java/co/edu/udistrital/decorator/model/FareConfig.java}
+
+\lstinputlisting[caption={Interfaz \texttt{ITripOutput} (Puerto de salida)}]{Decorator/src/main/java/co/edu/udistrital/decorator/controller/ITripOutput.java}
+
+\lstinputlisting[caption={Registro \texttt{FareRates} (DTO de tarifas)}]{Decorator/src/main/java/co/edu/udistrital/decorator/controller/FareRates.java}
+
+\lstinputlisting[caption={Registro \texttt{TripSummary} (DTO de resumen)}]{Decorator/src/main/java/co/edu/udistrital/decorator/controller/TripSummary.java}
+
+\lstinputlisting[caption={Clase \texttt{TripConsoleView} (Vista de salida)}]{Decorator/src/main/java/co/edu/udistrital/decorator/view/TripConsoleView.java}
+
+\lstinputlisting[caption={Clase \texttt{TripConsoleMenu} (Vista de menú)}]{Decorator/src/main/java/co/edu/udistrital/decorator/view/TripConsoleMenu.java}

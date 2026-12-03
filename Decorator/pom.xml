@@ -9,7 +9,20 @@
     <artifactId>Decorator</artifactId>
     <packaging>jar</packaging>
     <properties>
-        <maven.compiler.release>26</maven.compiler.release>
-        <exec.mainClass>co.edu.udistrital.decorator.Decorator</exec.mainClass>
+        <maven.compiler.release>25</maven.compiler.release>
+        <exec.mainClass>co.edu.udistrital.decorator.Main</exec.mainClass>
     </properties>
+    <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.10.2</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>co.edu.udistrital</groupId>
+            <artifactId>CommonIO</artifactId>
+            <version>1.0-SNAPSHOT</version>
+        </dependency>
+    </dependencies>
 </project>
