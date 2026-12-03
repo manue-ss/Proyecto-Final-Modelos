@@ -1,0 +1,142 @@
+classDiagram
+direction TB
+
+class Main {
+    +main(args: String[]) void$
+}
+
+class Client {
+    -handlerChain: IncidentHandler
+    -output: IIncidentOutput
+    -history: List~IncidentResolution~
+    +reportIncident(code: String, location: String, description: String, severityLevel: int) Optional~IncidentResolution~
+    +showIncidentHistory() List~IncidentResolution~
+}
+
+class IncidentHandler {
+    -next: IncidentHandler
+    +setNext(next: IncidentHandler) IncidentHandler
+    +handle(incident: Incident) IncidentResolution*
+}
+
+class IIncidentOutput {
+    <<Interface>>
+    +showResolution(resolution: IncidentResolution) void
+    +showHistory(history: List~IncidentResolution~) void
+    +showError(errorMessage: String) void
+}
+
+class IIn {
+    <<Interface, co.edu.udistrital.io.view>>
+}
+
+class IOut {
+    <<Interface, co.edu.udistrital.io.view>>
+}
+
+class IncidentConsoleMenu {
+    -client: Client
+    -in: IIn
+    -out: IOut
+    -menuOptions: SequencedMap~Integer, MenuOption~
+    -running: boolean
+    +start() void
+    -buildMenuOptions() SequencedMap~Integer, MenuOption~
+    -dispatchOption(option: int) void
+    -showMenu() void
+    -handleReportIncident() void
+    -handleExit() void
+    -showInvalidOptionError() void
+}
+
+class MenuOption {
+    <<record>>
+    -label: String
+    -action: Runnable
+}
+
+class IncidentConsolePresenter {
+    -out: IOut
+    +showResolution(resolution: IncidentResolution) void
+    +showHistory(history: List~IncidentResolution~) void
+    +showError(errorMessage: String) void
+}
+
+class Incident {
+    -code: String
+    -location: String
+    -description: String
+    -severity: IncidentSeverity
+}
+
+class IncidentResolution {
+    <<record>>
+    -incident: Incident
+    -resolved: boolean
+    -resolvedBy: String
+    -actionTaken: String
+    -trace: List~String~
+}
+
+class IncidentSeverity {
+    <<enumeration>>
+    MINOR
+    MODERATE
+    CRITICAL
+    -MIN_LEVEL: int$
+    -MAX_LEVEL: int$
+    -level: int
+    -label: String
+    +fromLevel(level: int) IncidentSeverity$
+}
+
+class StationOperatorHandler {
+    -HANDLER_NAME: String$
+    -ACTION_TEMPLATE: String$
+    +handle(incident: Incident) IncidentResolution
+    -canHandle(incident: Incident) boolean
+}
+
+class LineSupervisorHandler {
+    -HANDLER_NAME: String$
+    -ACTION_TEMPLATE: String$
+    +handle(incident: Incident) IncidentResolution
+    -canHandle(incident: Incident) boolean
+}
+
+class ControlCenterHandler {
+    -HANDLER_NAME: String$
+    -ACTION_TEMPLATE: String$
+    +handle(incident: Incident) IncidentResolution
+    -canHandle(incident: Incident) boolean
+}
+
+Main ..> Client
+Main ..> IncidentConsoleMenu
+Main ..> IncidentConsolePresenter
+Main ..> StationOperatorHandler
+Main ..> LineSupervisorHandler
+Main ..> ControlCenterHandler
+
+Client o-- IncidentHandler
+Client o-- IIncidentOutput
+Client "1" o-- "*" IncidentResolution
+Client ..> Incident
+
+IncidentConsoleMenu o-- Client
+IncidentConsoleMenu --> IIn
+IncidentConsoleMenu --> IOut
+IncidentConsoleMenu "1" *-- "*" MenuOption
+
+IIncidentOutput <|.. IncidentConsolePresenter
+IncidentConsolePresenter --> IOut
+
+IncidentHandler "1" --> "0..1" IncidentHandler : next
+IncidentHandler ..> Incident
+IncidentHandler ..> IncidentResolution
+IncidentHandler <|-- StationOperatorHandler
+IncidentHandler <|-- LineSupervisorHandler
+IncidentHandler <|-- ControlCenterHandler
+
+IncidentResolution --> Incident
+Incident --> IncidentSeverity
