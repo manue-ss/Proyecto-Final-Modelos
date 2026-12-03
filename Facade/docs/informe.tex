@@ -1,0 +1,86 @@
+\section{Patrón Estructural: Facade}
+\label{sec:patron_facade}
+
+\subsection{Situación problema}
+Despachar una unidad desde una terminal de cabecera requiere coordinar varios subsistemas internos en un orden operativo estricto: verificar disponibilidad y reservar un andén (\texttt{PlatformControl}), validar la inspección preoperacional del bus (\texttt{FleetInspection}), asentar la salida en la bitácora (\texttt{DispatchLog}) y consolidar el conteo y estado del turno (\texttt{ShiftSettlement}). Si el cliente invoca directamente cada subsistema, se expone a errores de secuencia, fugas de recursos ante rechazos y alto acoplamiento.
+
+\subsection{Pregunta problema}
+¿Cómo puede un sistema de despacho en terminal coordinar andenes, inspección preoperacional, bitácora de salidas y cierre de turno bajo una interfaz unificada que evite errores de orden y libere recursos ante rechazos?
+
+\subsection{Solución mediante el patrón Facade}
+El patrón Facade centraliza esta coordinación en \texttt{TerminalDispatchFacade}, exponiendo operaciones de alto nivel como \texttt{dispatchService(String, String)} y \texttt{closeShift()}. La fachada oculta la secuencia interna, libera el andén si falla la inspección preoperacional y bloquea despachos cuando el turno está cerrado. Asimismo, el módulo emplea el delimitador \texttt{"|"} y delega la entrada/salida y el formateo de consola a \texttt{CommonIO} y \texttt{LineBreakFormatter}.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Facade/docs/Facade_p.drawio.png}
+  \caption{Diagrama de clases del patrón Facade}
+  \label{fig:diagrama_facade}
+\end{figure}
+El diagrama presenta la estructura del módulo \texttt{co.edu.udistrital.facade}, mostrando la fachada \texttt{TerminalDispatchFacade}, los cuatro subsistemas internos, la vista cliente \texttt{ClientFacade} y el punto de entrada \texttt{Main}.
+
+\subsection{Rol de las clases en el código y el diagrama}
+La fachada encapsula la orquestación de los subsistemas internos y mantiene las dependencias de entrada y salida desacopladas a través de \texttt{CommonIO} (\texttt{IIn}, \texttt{IOut}, \texttt{IOFactory}).
+
+\begin{itemize}
+  \item \textbf{Control de andenes (PlatformControl)}: Verifica disponibilidad, reserva andén para un despacho (\texttt{reservePlatformForDispatch}), libera andén si corresponde (\texttt{releasePlatform}) y consulta andenes libres.
+  \item \textbf{Inspección de flota (FleetInspection)}: Registra unidades aprobadas (\texttt{approveUnit}) y valida su inspección preoperacional (\texttt{verifyPreTripInspection}).
+  \item \textbf{Bitácora de despachos (DispatchLog)}: Registra cada salida despachada en una bitácora inmodificable (\texttt{recordDeparture}) y contabiliza el total de despachos (\texttt{getTotalDispatches}).
+  \item \textbf{Liquidación de turno (ShiftSettlement)}: Contabiliza los servicios despachados en el turno activo (\texttt{registerDispatchedService}), consolida el cierre del turno (\texttt{consolidateShift}) y bloquea registros tras el cierre.
+  \item \textbf{Fachada de despacho (TerminalDispatchFacade)}: Coordina los cuatro subsistemas en orden estricto para \texttt{dispatchService} y \texttt{closeShift}, expone \texttt{FIELD\_DELIMITER = "|"} y valida entradas y estado del turno.
+  \item \textbf{Cliente (ClientFacade)}: Provee el menú interactivo de consola con \texttt{CommonIO}, formatea salidas con \texttt{LineBreakFormatter} y maneja errores.
+  \item \textbf{Punto de entrada (Main)}: Instancia \texttt{ClientFacade} y ejecuta el flujo por consola.
+\end{itemize}
+
+\subsection{Código de las clases}
+\begin{lstlisting}[caption={Subsistemas \texttt{PlatformControl} y \texttt{FleetInspection}}]
+package co.edu.udistrital.facade;
+
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+
+class PlatformControl {
+
+    private int availablePlatforms;
+    private String lastReservedPlatform;
+
+    PlatformControl(int availablePlatforms) {
+        if (availablePlatforms < 0) {
+            throw new IllegalArgumentException("La cantidad de andenes disponibles no puede ser negativa.");
+        }
+        this.availablePlatforms = availablePlatforms;
+    }
+
+    String reservePlatformForDispatch(String serviceCode) {
+        if (availablePlatforms <= 0) {
+            throw new IllegalStateException("No hay andenes disponibles para despachar el servicio: " + serviceCode);
+        }
+        availablePlatforms--;
+        lastReservedPlatform = "ANDEN-" + serviceCode.trim().toUpperCase();
+        return lastReservedPlatform;
+    }
+
+    void releasePlatform() {
+        availablePlatforms++;
+    }
+
+    int getAvailablePlatforms() {
+        return availablePlatforms;
+    }
+
+    String getLastReservedPlatform() {
+        return lastReservedPlatform;
+    }
+}
+
+class FleetInspection {
+
+    private final Set<String> approvedUnits = new HashSet<>();
+    private String lastInspectedUnit;
+
+    void approveUnit(String unitId) {
+        if (unitId == null || unitId.isBlank()) {
+            throw new IllegalArgumentException("El identificador de unidad no puede ser nulo o vacio.");
+        }
+        approvedUnits.add(unitId
