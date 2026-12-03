@@ -1,0 +1,125 @@
+\section{Patrón Estructural: Bridge}
+\label{sec:patron_bridge}
+
+\subsection{Situación problema}
+El centro de información del transporte público emite avisos de demora, desvíos temporales y próximas llegadas para orientar a los viajeros. Cada aviso debe salir por pantallas LED en estaciones, terminales de audio y notificaciones móviles. Estos canales presentan formatos distintos según el medio físico o digital que recibe el mensaje. Crear variantes separadas para cada combinación de aviso y medio multiplica el trabajo de mantenimiento ante cualquier cambio.
+
+\subsection{Pregunta problema}
+¿Cómo desacoplar los tipos de alertas al viajero de los canales de difusión para combinarlos y cambiarlos dinámicamente sin multiplicar subclases?
+
+\subsection{Solución mediante el patrón Bridge}
+El patrón estructural Bridge separa la abstracción de una jerarquía respecto a su implementación mediante composición. La abstracción representa el tipo de alerta y mantiene una referencia hacia una interfaz común para el canal de difusión. Cada alerta prepara su contenido de dominio y delega el formateo final al canal asignado. Ambas jerarquías crecen de forma independiente porque agregar un nuevo tipo de aviso no modifica los canales existentes. Además, la referencia compuesta acepta cambios de canal en tiempo de ejecución sin recrear la alerta.
+
+\subsection{Diagrama de clases}
+\begin{figure}[H]
+  \centering
+  \imagenSegura[\linewidth]{Bridge/docs/DiagramaBridge.png}
+  \caption{Diagrama de clases del patrón Bridge}
+  \label{fig:diagrama_bridge}
+\end{figure}
+El diagrama muestra cómo la abstracción \texttt{TravelerAlert} agrega a \texttt{IBroadcastChannel} mientras sus subclases y los canales concretos heredan en jerarquías separadas. El controlador \texttt{Client} compone la alerta activa y coordina la vista a través de \texttt{IAlertOutput}.
+
+\subsection{Rol de las clases en el código y el diagrama}
+El módulo aplica el principio de responsabilidad única al separar alertas en \texttt{TravelerAlert}, canales en \texttt{IBroadcastChannel}, orquestación en \texttt{Client} y lectura en \texttt{BridgeConsoleView}. Cumple el principio abierto-cerrado porque \texttt{TravelerAlert} acepta nuevos canales sin modificar sus subclases. También aplica inversión de dependencias porque \texttt{Client} depende de \texttt{IBroadcastChannel} e \texttt{IAlertOutput} en lugar de concreciones.
+
+\begin{itemize}
+  \item \textbf{Punto de entrada (Main)}: Instancia la fábrica de entrada y salida, los canales concretos, el presentador, el controlador y la vista de consola.
+  \item \textbf{Cliente (Client)}: Orquesta los casos de uso de emisión y cambio de canal sin exponer clases concretas del modelo hacia la vista.
+  \item \textbf{Abstracción (TravelerAlert)}: Define el estado común de toda alerta, valida invariantes, mantiene la referencia al canal y delega la transmisión.
+  \item \textbf{Abstracción refinada (DelayAlert)}: Especializa la alerta con los minutos estimados de demora y construye el detalle operativo correspondiente.
+  \item \textbf{Abstracción refinada (DetourAlert)}: Especializa la alerta con el corredor vial alterno habilitado para el desvío de la ruta.
+  \item \textbf{Abstracción refinada (ArrivalAlert)}: Especializa la alerta con el tiempo estimado de llegada y la plataforma asignada en estación.
+  \item \textbf{DTO de resultado (AlertDispatchResult)}: Registro inmutable que transporta el tipo de alerta, el canal, la ruta y el texto emitido.
+  \item \textbf{Implementador (IBroadcastChannel)}: Declara el contrato común para consultar el nombre del canal y transmitir un mensaje de alerta.
+  \item \textbf{Base de implementadores (AbstractBroadcastChannel)}: Centraliza el nombre del canal y la validación de textos antes de invocar el formateo concreto.
+  \item \textbf{Implementador concreto (LedDisplay)}: Formatea la alerta en mayúsculas compactas para pantallas LED instaladas en estaciones.
+  \item \textbf{Implementador concreto (Audio)}: Formatea la alerta como anuncio hablado para terminales de perifoneo en estación.
+  \item \textbf{Implementador concreto (MobilePush)}: Formatea la alerta como notificación corta dirigida a la aplicación móvil del viajero.
+  \item \textbf{Abstracción de salida (IAlertOutput)}: Define las operaciones de presentación para resultados de difusión y errores controlados.
+  \item \textbf{Presentador de consola (AlertConsolePresenter)}: Formatea en español los resultados y errores recibidos y delega la escritura en la salida compartida.
+  \item \textbf{Vista interactiva (BridgeConsoleView)}: Muestra el menú de consola, captura los datos del usuario e invoca los métodos del cliente.
+\end{itemize}
+
+\subsection{Clases principales y ejecución general}
+La clase \texttt{Main} instancia la fábrica de consola, los canales concretos, el presentador \texttt{AlertConsolePresenter}, el controlador \texttt{Client} y la vista \texttt{BridgeConsoleView}. El controlador \texttt{Client} recibe la abstracción \texttt{IAlertOutput} y la lista inmutable de \texttt{IBroadcastChannel}, sin conocer detalles de la consola. Cada caso de uso de \texttt{Client} construye la alerta solicitada, llama a \texttt{send()} y envía el resultado a \texttt{IAlertOutput}. Al cambiar de canal en ejecución, \texttt{Client} reemplaza el canal sobre \texttt{TravelerAlert} y restaura el anterior si ocurre un fallo.
+
+\lstinputlisting[caption={Clase \texttt{Main} (Punto de entrada)}]{Bridge/src/main/java/co/edu/udistrital/bridge/Main.java}
+
+\lstinputlisting[caption={Clase \texttt{Client} (Cliente)}]{Bridge/src/main/java/co/edu/udistrital/bridge/controller/Client.java}
+
+\subsection{Salida del programa}
+La ejecución registra una alerta de demora para la ruta \texttt{B12} sobre \texttt{LedDisplay} y luego cambia el canal a \texttt{Audio} sin recrear la alerta. El resultado comprueba que la misma instancia de alerta adapta su salida al nuevo canal en tiempo de ejecución.
+
+\begin{lstlisting}[language={}, ndkeywords={}, numbers=none, caption={Salida de consola del patrón Bridge}]
+
+=== Centro de Información al Viajero (Patrón Bridge) ===
+1. Emitir Alerta de Demora
+2. Emitir Aviso de Desvío
+3. Emitir Próxima Llegada
+4. Cambiar canal de la última alerta y reemitir
+0. Salir
+Seleccione una opción: Canales de difusión disponibles:
+1. LedDisplay
+2. Audio
+3. MobilePush
+Seleccione un canal: Código de ruta: Mensaje de la alerta: Minutos estimados de demora: 
+=== Difusión de Alerta al Viajero ===
+Tipo de alerta : Alerta de Demora
+Canal          : LedDisplay
+Ruta           : B12
+Salida emitida : [LED] ALERTA DE DEMORA | RUTA B12 | CONGESTION EN TRONCAL (DEMORA ESTIMADA: 15 MIN)
+
+=== Centro de Información al Viajero (Patrón Bridge) ===
+1. Emitir Alerta de Demora
+2. Emitir Aviso de Desvío
+3. Emitir Próxima Llegada
+4. Cambiar canal de la última alerta y reemitir
+0. Salir
+Seleccione una opción: Canales de difusión disponibles:
+1. LedDisplay
+2. Audio
+3. MobilePush
+Seleccione un canal: 
+=== Difusión de Alerta al Viajero ===
+Tipo de alerta : Alerta de Demora
+Canal          : Audio
+Ruta           : B12
+Salida emitida : [AUDIO] Atención viajeros de la ruta B12. Alerta de Demora: Congestion en troncal (Demora estimada: 15 min)
+
+=== Centro de Información al Viajero (Patrón Bridge) ===
+1. Emitir Alerta de Demora
+2. Emitir Aviso de Desvío
+3. Emitir Próxima Llegada
+4. Cambiar canal de la última alerta y reemitir
+0. Salir
+Seleccione una opción: Finalizando centro de información al viajero.
+\end{lstlisting}
+
+\subsection{Código del modelo}
+Las siguientes clases e interfaces completan el modelo Bridge y las abstracciones de vista del módulo.
+
+\lstinputlisting[caption={Clase \texttt{TravelerAlert} (Abstracción)}]{Bridge/src/main/java/co/edu/udistrital/bridge/model/alerts/TravelerAlert.java}
+
+\lstinputlisting[caption={Clase \texttt{DelayAlert} (Abstracción refinada)}]{Bridge/src/main/java/co/edu/udistrital/bridge/model/alerts/DelayAlert.java}
+
+\lstinputlisting[caption={Clase \texttt{DetourAlert} (Abstracción refinada)}]{Bridge/src/main/java/co/edu/udistrital/bridge/model/alerts/DetourAlert.java}
+
+\lstinputlisting[caption={Clase \texttt{ArrivalAlert} (Abstracción refinada)}]{Bridge/src/main/java/co/edu/udistrital/bridge/model/alerts/ArrivalAlert.java}
+
+\lstinputlisting[caption={Registro \texttt{AlertDispatchResult} (DTO de resultado)}]{Bridge/src/main/java/co/edu/udistrital/bridge/model/alerts/AlertDispatchResult.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IBroadcastChannel} (Implementador)}]{Bridge/src/main/java/co/edu/udistrital/bridge/model/channels/IBroadcastChannel.java}
+
+\lstinputlisting[caption={Clase \texttt{AbstractBroadcastChannel} (Base de implementadores)}]{Bridge/src/main/java/co/edu/udistrital/bridge/model/channels/AbstractBroadcastChannel.java}
+
+\lstinputlisting[caption={Clase \texttt{LedDisplay} (Implementador concreto)}]{Bridge/src/main/java/co/edu/udistrital/bridge/model/channels/LedDisplay.java}
+
+\lstinputlisting[caption={Clase \texttt{Audio} (Implementador concreto)}]{Bridge/src/main/java/co/edu/udistrital/bridge/model/channels/Audio.java}
+
+\lstinputlisting[caption={Clase \texttt{MobilePush} (Implementador concreto)}]{Bridge/src/main/java/co/edu/udistrital/bridge/model/channels/MobilePush.java}
+
+\lstinputlisting[caption={Interfaz \texttt{IAlertOutput} (Abstracción de salida)}]{Bridge/src/main/java/co/edu/udistrital/bridge/view/IAlertOutput.java}
+
+\lstinputlisting[caption={Clase \texttt{AlertConsolePresenter} (Presentador de consola)}]{Bridge/src/main/java/co/edu/udistrital/bridge/view/AlertConsolePresenter.java}
+
+\lstinputlisting[caption={Clase \texttt{BridgeConsoleView} (Vista interactiva)}]{Bridge/src/main/java/co/edu/udistrital/bridge/view/BridgeConsoleView.java}
